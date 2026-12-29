@@ -53,41 +53,48 @@ struct FramePiece: View {
 }
 
 /// A panel that grows out of one edge: rounded on the far side, and flowing into the edge
-/// before and after it. Near a corner of the screen it sits on the next edge instead, and
-/// flows into that. Each of these flares takes `flare` points of its box.
+/// before and after it. In a corner of the screen it sits on the next edge as well, and flows
+/// into that instead. These flares lie outside its box. In between, one turns into the other.
 struct AttachedShape: Shape {
     static let flare = Style.radius
-    enum Fit { case free, start, end } // start: in the top or left corner
     let edge: Side
-    var fit = Fit.free
+    var start: CGFloat // 0: free, 1: in the top or left corner
+    var end: CGFloat // and in the bottom or right one
 
-    var padding: EdgeInsets {
-        let r = Self.flare, far = fit == .free ? 0 : r, start = fit == .start ? 0 : r, end = fit == .end ? 0 : r
-        return switch edge {
-        case .left: EdgeInsets(top: start, leading: 0, bottom: end, trailing: far)
-        case .right: EdgeInsets(top: start, leading: far, bottom: end, trailing: 0)
-        case .top: EdgeInsets(top: 0, leading: start, bottom: far, trailing: end)
-        case .bottom: EdgeInsets(top: far, leading: start, bottom: 0, trailing: end)
-        }
+    init(edge: Side, corner: Side.Corner? = nil) {
+        self.edge = edge
+        start = corner == .start ? 1 : 0
+        end = corner == .end ? 1 : 0
+    }
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(start, end) }
+        set { (start, end) = (newValue.first, newValue.second) }
     }
 
     func path(in box: CGRect) -> Path {
         // Drawn as if on the left edge, then turned to where it belongs
         let deep = edge.vertical ? box.width : box.height, long = edge.vertical ? box.height : box.width
-        let r = Self.flare, right = fit == .free ? deep : deep - r
-        var p = Path()
-        p.move(to: .zero)
-        p.addArc(center: CGPoint(x: r, y: 0), radius: r, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
-        p.addArc(center: CGPoint(x: right - r, y: 2 * r), radius: r, startAngle: .degrees(-90), endAngle: .zero, clockwise: false)
-        if fit == .free {
-            p.addArc(center: CGPoint(x: right - r, y: long - 2 * r), radius: r, startAngle: .zero, endAngle: .degrees(90), clockwise: false)
-            p.addArc(center: CGPoint(x: r, y: long), radius: r, startAngle: .degrees(-90), endAngle: .degrees(180), clockwise: true)
-        } else {
-            p.addArc(center: CGPoint(x: right + r, y: long - r), radius: r, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
-            p.addLine(to: CGPoint(x: 0, y: long))
+        // How round it is there, and how far it flows along the next edge
+        func radii(_ corner: CGFloat) -> (round: CGFloat, flow: CGFloat) {
+            (Self.flare * max(1 - 2 * corner, 0), Self.flare * max(2 * corner - 1, 0))
         }
+        let (a, flowA) = radii(start), (b, flowB) = radii(end)
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: -a))
+        p.addArc(center: CGPoint(x: a, y: -a), radius: a, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
+        if flowA > 0 {
+            p.addArc(center: CGPoint(x: deep + flowA, y: flowA), radius: flowA, startAngle: .degrees(-90), endAngle: .degrees(-180), clockwise: true)
+        } else {
+            p.addArc(center: CGPoint(x: deep - a, y: a), radius: a, startAngle: .degrees(-90), endAngle: .zero, clockwise: false)
+        }
+        if flowB > 0 {
+            p.addArc(center: CGPoint(x: deep + flowB, y: long - flowB), radius: flowB, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
+        } else {
+            p.addArc(center: CGPoint(x: deep - b, y: long - b), radius: b, startAngle: .zero, endAngle: .degrees(90), clockwise: false)
+        }
+        p.addArc(center: CGPoint(x: b, y: long + b), radius: b, startAngle: .degrees(-90), endAngle: .degrees(-180), clockwise: true)
         p.closeSubpath()
-        if fit == .start { p = p.applying(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: long)) }
         return switch edge {
         case .left: p
         case .right: p.applying(CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: deep, ty: 0))

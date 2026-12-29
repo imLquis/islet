@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// Opens one panel at a time, next to its widget or at its place in the frame, and closes it on a click elsewhere or
-/// when another window or workspace comes to the front.
+/// Opens one panel at a time, where the mouse is: at the widget that was clicked, or at the edge
+/// of the screen that was pushed. From one widget to the next the same panel glides along the bar.
+/// It closes on a click elsewhere or when another window or workspace comes to the front.
 @MainActor @Observable final class Panels {
     static let shared = Panels()
     private(set) var open: PanelKind?
     @ObservationIgnored private(set) weak var bar: Bar?
+    /// As big as the space next to the bar, so that the panel can move in it. Where it is empty,
+    /// clicks go to the windows below.
     @ObservationIgnored private(set) var window: ShellWindow?
     @ObservationIgnored private var state = PanelState()
     @ObservationIgnored private var clicks: Any?
@@ -24,16 +27,17 @@ import SwiftUI
     }
 
     /// Opened by the mouse at the edge of the screen: closes when the mouse goes away again
-    func push(_ kind: PanelKind, on bar: Bar) {
-        show(kind, on: bar)
+    func push(_ kind: PanelKind, from edge: Side, on bar: Bar) {
+        show(kind, on: bar, pushed: edge)
         guard let window else { return }
-        let start = NSEvent.mouseLocation
+        let state = state, start = NSEvent.mouseLocation
         leaving = Task { [weak self] in
             var inside = false, away = 0
             while away < 3 { // 0.3 seconds
                 try? await Task.sleep(for: .milliseconds(100))
                 guard !Task.isCancelled else { return }
-                let mouse = NSEvent.mouseLocation, frame = window.frame
+                let mouse = NSEvent.mouseLocation, box = state.box
+                let frame = NSRect(x: window.frame.minX + box.minX, y: window.frame.maxY - box.maxY, width: box.width, height: box.height)
                 if frame.contains(mouse) { inside = true }
                 // Until it has reached the panel, it may be anywhere on the way there
                 let near = (inside ? frame : frame.union(NSRect(origin: start, size: .zero))).insetBy(dx: -24, dy: -24)
@@ -50,88 +54,109 @@ import SwiftUI
         guard let old = window else { return }
         window = nil
         guard animated else { return old.orderOut(nil) }
+        old.ignoresMouseEvents = true
         withAnimation(Style.motion) { state.visible = false } completion: { old.orderOut(nil) }
     }
 
-    private func show(_ kind: PanelKind, on bar: Bar) {
+    private func show(_ kind: PanelKind, on bar: Bar, pushed edge: Side? = nil) {
         guard kind.available, bar.anchor(kind) != nil else { return }
-        leaving?.cancel()
-        window?.orderOut(nil)
+        if open != nil, self.bar === bar, edge == nil, !state.pushed { // from widget to widget
+            open = kind
+            return withAnimation(Style.glide) { state.kind = kind.shared }
+        }
+        close()
         self.bar = bar
         open = kind
         let state = PanelState() // its own, as the panel before may still be closing
-        if bar.layout == .frame { (state.edge, state.fit) = kind.place(bar: bar.side) }
+        state.kind = kind.shared
+        state.edge = edge ?? bar.side
+        state.pushed = edge != nil
+        state.attached = bar.layout == .frame || bar.layout == .full
         self.state = state
-        let window = ShellWindow(frame: .zero, view: PanelView(kind: kind, attached: bar.layout == .frame || bar.layout == .full, state: state) { [weak self] size in
-            if self?.state === state { self?.resize(to: size) }
+        let window = ShellWindow(frame: bar.space(below: kind), view: PanelStage(state: state) { [weak self] kind, size in
+            if self?.state === state, state.kind == kind { self?.place(size) }
         })
         window.level = .popUpMenu
         self.window = window
         window.orderFrontRegardless()
-        DispatchQueue.main.async { withAnimation(Style.motion) { state.visible = true } }
     }
 
-    private func resize(to size: CGSize) {
+    /// The panel's size is known, or has changed
+    private func place(_ size: CGSize) {
         guard let window, let bar, let open, let anchor = bar.anchor(open) else { return }
-        let screen = bar.screen.frame
-        var frame = NSRect(origin: .zero, size: size)
-        switch bar.layout {
-        case .islands: // under the island, centred, but on the screen
-            frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX + 26), screen.maxX - 26 - size.width)
-            frame.origin.y = anchor.minY - 8 - size.height
-        case .capsule: // under the bar, not past its ends
-            frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX + Style.gap), screen.maxX - Style.gap - size.width)
-            frame.origin.y = screen.maxY - Style.border - Style.topBar - 8 - size.height
-        case .full: // out of the bar
-            frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX), screen.maxX - size.width)
-            frame.origin.y = screen.maxY - Style.topBar - size.height
-        case .frame: // at the panel's own place around the frame
-            let inside = Bar.opening(bar.side, on: bar.screen)
-            frame.origin.x = switch (state.edge, state.fit) {
-            case (.left, _), (.top, .start), (.bottom, .start): inside.minX
-            case (.right, _), (.top, .end), (.bottom, .end): inside.maxX - size.width
-            case (.top, .free), (.bottom, .free): inside.midX - size.width / 2
-            }
-            frame.origin.y = switch (state.edge, state.fit) {
-            case (.top, _), (.left, .start), (.right, .start): inside.maxY - size.height
-            case (.bottom, _), (.left, .end), (.right, .end): inside.minY
-            case (.left, .free), (.right, .free): inside.midY - size.height / 2
-            }
+        let space = window.frame, vertical = state.edge.vertical
+        let length = vertical ? space.height : space.width, long = vertical ? size.height : size.width
+        let middle = state.pushed ? length / 2 : vertical ? space.maxY - anchor.midY : anchor.midX - space.minX
+        var start = (middle - long / 2).rounded(), corner: Side.Corner?
+        if bar.layout == .frame {
+            // Too close to a corner for its flare: into the corner
+            let room = 2 * AttachedShape.flare
+            if start < room { start = 0; corner = .start } else if start + long > length - room { start = length - long; corner = .end }
+        } else {
+            let margin: CGFloat = switch bar.layout { case .islands: 26; case .capsule: Style.gap; default: AttachedShape.flare }
+            start = max(min(start, length - margin - long), margin)
         }
-        window.setFrame(frame.integral, display: true)
+        let deep = switch state.edge { case .left, .top: 0.0; case .right: space.width - size.width; case .bottom: space.height - size.height }
+        let box = CGRect(origin: vertical ? CGPoint(x: deep, y: start) : CGPoint(x: start, y: deep), size: size)
+        guard !state.visible else { return withAnimation(Style.glide) { state.box = box; state.corner = corner } }
+        state.box = box
+        state.corner = corner
+        let state = state
+        DispatchQueue.main.async { if self.state === state, self.open != nil { withAnimation(Style.motion) { state.visible = true } } }
     }
 }
 
 @MainActor @Observable final class PanelState {
+    var kind = PanelKind.dashboard
     var visible = false // drives the animation
+    var attached = true // to the bar or border, or a floating card
+    var pushed = false // out of the border, not at a widget
     var edge = Side.top // that it grows out of
-    var fit = AttachedShape.Fit.free
+    var corner: Side.Corner? // that it sits in
+    var box = CGRect.zero // in its window, from the top left
 }
 
-private struct PanelView: View {
-    let kind: PanelKind
-    let attached: Bool
+/// The space next to the bar with the panel in it
+private struct PanelStage: View {
     let state: PanelState
-    let resized: (CGSize) -> Void
+    let resized: (PanelKind, CGSize) -> Void
 
     var body: some View {
-        PanelChrome(attached: attached, state: state) { kind.panel }
-            .fixedSize()
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { resized($0) }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        let kind = state.kind, box = state.box
+        PanelChrome(state: state) {
+            ZStack {
+                kind.panel.fixedSize()
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { resized(kind, $0) }
+                    .id(kind)
+                    .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.08))))
+            }
+            .frame(width: box.width, height: box.height, alignment: alignment)
+            .clipped()
+        }
+        .offset(x: box.minX, y: box.minY)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// While the box still grows or shrinks, the content stays at the side that does not move
+    private var alignment: Alignment {
+        let along = state.corner
+        return switch state.edge {
+        case .left, .right:
+            Alignment(horizontal: state.edge == .left ? .leading : .trailing, vertical: along == .start ? .top : along == .end ? .bottom : .center)
+        case .top, .bottom:
+            Alignment(horizontal: along == .start ? .leading : along == .end ? .trailing : .center, vertical: state.edge == .top ? .top : .bottom)
+        }
     }
 }
 
 /// What a panel is drawn on: a floating card, or a shape that slides out of the bar or border
 struct PanelChrome<Content: View>: View {
-    let attached: Bool
     let state: PanelState
     @ViewBuilder let content: Content
 
     var body: some View {
         let visible = state.visible, theme = Theme.shared
-        if attached {
-            let shape = AttachedShape(edge: state.edge, fit: state.fit)
+        if state.attached {
             let away: CGSize = switch state.edge {
             case .top: CGSize(width: 0, height: -1)
             case .bottom: CGSize(width: 0, height: 1)
@@ -139,10 +164,10 @@ struct PanelChrome<Content: View>: View {
             case .right: CGSize(width: 1, height: 0)
             }
             content
-                .padding(shape.padding)
-                .background { shape.fill(theme.surface) }
+                .background { AttachedShape(edge: state.edge, corner: state.corner).fill(theme.surface) }
                 .visualEffect { [visible, away] content, box in
-                    content.offset(x: visible ? 0 : away.width * box.size.width, y: visible ? 0 : away.height * box.size.height)
+                    content.offset(x: visible ? 0 : away.width * (box.size.width + AttachedShape.flare),
+                                   y: visible ? 0 : away.height * (box.size.height + AttachedShape.flare))
                 }
         } else {
             content

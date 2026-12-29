@@ -36,8 +36,10 @@ import SwiftUI
         let screen = display.frame, opening = Bar.opening(Settings.shared.side(of: display), on: display)
         let layout = Settings.shared.config.layout, state = PanelState()
         state.edge = layout == .full ? .top : .bottom
+        state.attached = layout == .full || layout == .frame
         self.state = state
-        let window = ShellWindow(frame: .zero, view: PanelChrome(attached: layout == .full || layout == .frame, state: state) { HUDContent() }
+        let window = ShellWindow(frame: .zero, view: PanelChrome(state: state) { HUDContent() }
+            .padding(.horizontal, state.attached ? AttachedShape.flare : 0) // it flows out there
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] size in
                 guard let self, self.state === state else { return }

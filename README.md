@@ -15,10 +15,12 @@ happens, and about 30 MB of memory.
 - `frame`: a slim bar on any side and a thin border around the screen
 
 **In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic, volume, battery,
-next event, clock. Click one for its panel. In `frame`, each panel slides out at its own
-place around the screen. Rest the mouse on the left or bottom edge to open sound or music; they
-close when the mouse leaves. There are also a dashboard, a control center, a
-power menu, and a display for volume and brightness changes.
+next event, clock. Click one for its panel, which opens right there; click the next one and it glides over.
+There are also a dashboard, a control center, a power menu, and a display for volume and
+brightness changes.
+
+In `frame`, rest the mouse on the middle of the bottom edge to open the music, or of the left
+edge for the sound. They open where the mouse is and close when it leaves.
 
 **In the control center:** Wi-Fi, Bluetooth and sound output (the icon switches, the row unfolds
 the list), and your switches. macOS shows Wi-Fi names only to apps that may use Location, so

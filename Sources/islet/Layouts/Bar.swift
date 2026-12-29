@@ -42,8 +42,8 @@ import SwiftUI
             case .bottom: NSRect(x: f.minX, y: f.minY, width: f.width, height: inset.bottom)
             }
             main = add(place, FrameBar(bar: self))
-            for (edge, kind) in EdgeStrip.panels where edge != side {
-                let strip = add(EdgeStrip.frame(edge, on: f), EdgeStrip(kind: kind, bar: self))
+            for (edge, kind, length) in EdgeStrip.panels where edge != side {
+                let strip = add(EdgeStrip.frame(edge, length, on: f), EdgeStrip(kind: kind, edge: edge, bar: self))
                 strip.level = .statusBar // above the windows
                 strip.ignoresMouseEvents = false // else an invisible window gets none
             }
@@ -67,6 +67,18 @@ import SwiftUI
         let f = screen.frame, inset = insets(side, on: screen)
         return NSRect(x: f.minX + inset.left, y: f.minY + inset.bottom,
                       width: f.width - inset.left - inset.right, height: f.height - inset.top - inset.bottom)
+    }
+
+    /// Where a panel can be, on the screen
+    func space(below kind: PanelKind) -> NSRect {
+        if layout == .frame { return Self.opening(side, on: screen) }
+        let f = screen.frame
+        let top = switch layout {
+        case .capsule: f.maxY - Style.border - Style.topBar - 8
+        case .islands: (anchor(kind)?.minY ?? f.maxY - 40) - 8
+        default: f.maxY - Style.topBar
+        }
+        return NSRect(x: f.minX, y: f.minY, width: f.width, height: top - f.minY)
     }
 
     static func applyGaps() {

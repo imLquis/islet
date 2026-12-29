@@ -45,20 +45,6 @@ enum PanelKind: String, CaseIterable {
         }
     }
 
-    /// Frame: where the panel slides out. Some go with the bar, the others always stay where
-    /// they are.
-    func place(bar: Side) -> (edge: Side, fit: AttachedShape.Fit) {
-        switch self {
-        case .app: (bar, .start)
-        case .dashboard: (bar, .free)
-        case .agenda, .clock: (bar, .end)
-        case .mic, .volume: (.left, .free)
-        case .power: (.bottom, .start)
-        case .music: (.bottom, .free)
-        case .controls, .battery: (.bottom, .end)
-        }
-    }
-
     /// False while there is nothing to show: no music, no battery
     @MainActor var available: Bool {
         switch self {

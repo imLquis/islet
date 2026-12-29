@@ -6,6 +6,7 @@ enum LayoutKind: String, Codable, CaseIterable { case islands, capsule, full, fr
 enum Side: String, Codable, CaseIterable {
     case left, top, bottom, right
     var vertical: Bool { self == .left || self == .right }
+    enum Corner { case start, end } // of an edge: the top or left one, and the other
 }
 
 /// ~/.config/islet/config.json. Missing keys keep their defaults; edits apply at once.

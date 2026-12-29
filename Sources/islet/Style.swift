@@ -13,6 +13,7 @@ enum Style {
     static let barWidth: CGFloat = 40   // Frame: the bar
     static let border: CGFloat = 8      // Frame: the other three edges
     static let motion = Animation.easeOut(duration: 0.18)
+    static let glide = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.22) // from widget to widget
     static let small: CGFloat = 11, body: CGFloat = 12, title: CGFloat = 13
 
     @MainActor static func font(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font {
