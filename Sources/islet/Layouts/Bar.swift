@@ -62,7 +62,7 @@ import SwiftUI
 
     private func add(_ frame: NSRect, _ view: some View) -> NSWindow {
         let window = ShellWindow(frame: frame, view: view)
-        window.level = NSWindow.Level(-20) // like SketchyBar: above the desktop, below windows
+        window.level = NSWindow.Level(-20) // above the desktop, below windows
         window.orderFrontRegardless()
         windows.append(window)
         return window

@@ -23,7 +23,7 @@ let channel = Notification.Name("islet.command")
 
     func applicationWillTerminate(_: Notification) {
         WindowManager.shared.stop()
-        // Leave the gaps that a bar along the top needs, which is what SketchyBar has
+        // Leave gaps that also suit the menu bar
         if Settings.shared.config.manageGaps { Bar.gaps(.islands).apply() }
     }
 

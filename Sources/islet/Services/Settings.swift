@@ -6,7 +6,7 @@ enum LayoutKind: String, Codable, CaseIterable { case islands, capsule, full, fr
 struct Config: Codable {
     var layout = LayoutKind.islands
     var font = "BlexMono Nerd Font Mono"
-    /// Let the layout set OmniWM's outer gaps (the lines marked "theme.sh" in its settings)
+    /// Let the layout set OmniWM's outer gaps (the lines marked "-- islet" in its settings)
     var manageGaps = true
     /// More switches for the control center, next to the ones it always has
     var switches: [CustomSwitch] = []
@@ -48,7 +48,7 @@ struct Config: Codable {
 
     private func save() {
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try? encoder.encode(config).write(to: Self.file)
     }
 }
@@ -63,7 +63,7 @@ struct Gaps: Equatable {
         guard let old = try? String(contentsOf: file, encoding: .utf8) else { return }
         var new = old
         for (side, value) in [("top", top), ("bottom", bottom), ("left", left), ("right", right)] {
-            new = new.replacingOccurrences(of: "(?m)^(\\s*\(side) = )\\d+(, -- theme\\.sh)", with: "$1\(value)$2", options: .regularExpression)
+            new = new.replacingOccurrences(of: "(?m)^(\\s*\(side) = )\\d+(, -- islet)", with: "$1\(value)$2", options: .regularExpression)
         }
         if new != old { try? new.write(to: file, atomically: true, encoding: .utf8) }
     }

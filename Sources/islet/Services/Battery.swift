@@ -33,7 +33,7 @@ import IOKit.ps
     }
 
     /// For the power source in use. Needs admin rights: macOS asks for the password, unless
-    /// a sudoers rule allows these pmset commands (see the dotfiles' README).
+    /// a sudoers rule allows these pmset commands (see the README).
     func set(lowPower on: Bool) {
         guard on != lowPower else { return }
         let source = plugged ? "-c" : "-b", value = on ? "1" : "0"

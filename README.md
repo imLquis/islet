@@ -1,56 +1,126 @@
 # islet
 
-A small macOS shell in Swift: a bar and panels, with layouts you can switch. Works with
-OmniWM. Early test, with workspaces, pop-up apps, the app in front and its windows, music,
-mic, volume, battery, agenda, and a clock with a calendar. Plus a dashboard (time, system
-load, month, music, next events), a control center, a power menu, and a display for volume
-and brightness changes.
+A small, native shell for macOS in Swift: a bar and panels, with layouts you can switch.
+Its colours follow your wallpaper. Made for the window manager
+[OmniWM](https://omniwm.app), which it needs for workspaces and windows.
 
-- **Services** (`Services/`) hold the state and are told about changes; nothing polls.
-- **Widgets** (`Widgets/`) are written once and look the same in every layout.
-- **Layouts** (`Layouts/`) only place them:
-  - `islands`: separate floating islands along the top
-  - `capsule`: one floating, round bar along the top
-  - `full`: a flat bar from edge to edge, which panels grow out of
-  - `frame`: a slim bar on the left and a thin border around the screen
+It is told about changes instead of asking for them, so it uses next to no CPU when nothing
+happens, and about 30 MB of memory.
+
+**Layouts**
+
+- `islands`: separate floating islands along the top
+- `capsule`: one floating, round bar along the top
+- `full`: a flat bar from edge to edge, which panels grow out of
+- `frame`: a slim bar on the left and a thin border around the screen
+
+**In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic, volume, battery,
+next event, clock. Click one for its panel. There are also a dashboard, a control center, a
+power menu, and a display for volume and brightness changes.
+
+A right click is a shortcut: pause the music, mute the mic or the volume, switch Low Power
+Mode, open the event's link or Calendar, or lock the screen (on the power button).
+
+## Install
+
+Needs macOS 15 or later, OmniWM with `ipcEnabled = true`, and the Xcode command line tools
+with Swift 6.
 
 ```bash
-scripts/try.sh     # build if needed, stop SketchyBar, start islet
-scripts/back.sh    # quit islet, start SketchyBar
+brew install jq
+brew install --cask font-sketchybar-app-font font-blex-mono-nerd-font
 ```
 
 ```bash
-build/Islet.app/Contents/MacOS/islet layout next         # or: islands, capsule, full, frame
-build/Islet.app/Contents/MacOS/islet toggle clock        # or: dashboard, controls, power, app, music, ...
+git clone https://github.com/imLquis/islet.git ~/islet
+cd ~/islet
+scripts/build.sh
+open build/Islet.app
 ```
 
-Settings are in `~/.config/islet/config.json`: `layout`, `font`, and `manageGaps`, which
-lets a layout set OmniWM's outer gaps (the lines marked `theme.sh` in `settings.luau`).
+Set the menu bar to hide automatically (in System Settings), so that islet can take
+its place. To start islet at login, and for the other commands:
 
-Click a widget for its panel. A right click is a shortcut: pause the music, mute the mic or
-the volume, switch Low Power Mode, open the event's link or Calendar, lock the screen (on
-the power button).
+```bash
+alias islet=~/islet/build/Islet.app/Contents/MacOS/islet
+islet login on
+islet layout next         # or: islands, capsule, full, frame
+islet toggle dashboard    # or: controls, power, app, music, mic, volume, battery, agenda, clock
+islet colors              # make the colours from the wallpaper anew
+islet quit
+```
 
-The control center can have switches of your own. Each is on while its `process` runs, and
-its `command` turns it over. `symbol` is an SF Symbols name. In `config.json`:
+### Permissions
+
+macOS asks for these when they are first needed. islet works without them, minus that part.
+
+- **Calendar:** the next event and today's events
+- **Music:** cover and buttons
+- **Accessibility** (add islet yourself, in System Settings > Privacy & Security): islet then
+  handles the volume and brightness keys, so only its own display shows, not macOS's too
+- **Full Disk Access** (add it yourself): only for Obsidian vaults in iCloud Drive, see
+  [Colours](#colours)
+
+With a code signing certificate (a free Apple Development one will do), macOS remembers them
+from build to build. Without one, it asks again after each build.
+
+## Settings
+
+`~/.config/islet/config.json`:
 
 ```json
-"switches": [
-  { "name": "Grain", "symbol": "circle.dotted", "process": "grain", "command": "~/bin/grain.sh" }
-]
+{
+  "layout": "islands",
+  "font": "BlexMono Nerd Font Mono",
+  "manageGaps": true,
+  "switches": [
+    { "name": "Grain", "symbol": "circle.dotted", "process": "grain", "command": "~/bin/grain.sh" }
+  ]
+}
 ```
 
-Volume and brightness keys: give islet Accessibility access (System Settings > Privacy &
-Security) and it handles them itself, so only its own display shows. Without it, macOS shows
-its display too. Brightness works for the built-in screen and Apple displays.
+- `manageGaps` lets each layout set OmniWM's outer gaps. For that, mark the four lines in
+  `~/.config/omniwm/settings.luau` like this: `top = 48, -- islet`
+- `switches` are your own switches for the control center. Each is on while its `process` runs,
+  and its `command` turns it over. `symbol` is an SF Symbols name.
 
-macOS asks once for access to Calendar (agenda) and Music (cover and buttons).
+**Pop-up apps** are read from `~/.config/omniwm/init.luau`: each line that starts with
+`popup(` and holds `bundleId = "...", slot = N` gives an icon that shows and hides OmniWM's
+scratchpad N. Without such lines there are no icons.
 
-Colours come from the wallpaper: `Resources/palette/sync.sh` makes them when the wallpaper or
-light/dark mode changes, and passes them on to Rex, Obsidian, Zen and the window border
-(JankyBorders), where those are set up.
-`islet colors` makes them anew; `~/.cache/islet/sync.log` says what went wrong. For Obsidian
-vaults in iCloud Drive, islet needs Full Disk Access (System Settings > Privacy & Security).
+### Low Power Mode without a password
 
-Needs [sketchybar-app-font](https://github.com/kvndrsslr/sketchybar-app-font) for the app
-icons, `jq`, and `python3` from the Xcode command line tools.
+macOS asks for an admin password to switch it. To skip that, allow only these four commands
+without one:
+
+```bash
+echo "$USER ALL=(root) NOPASSWD: /usr/bin/pmset -b lowpowermode 0, /usr/bin/pmset -b lowpowermode 1, /usr/bin/pmset -c lowpowermode 0, /usr/bin/pmset -c lowpowermode 1" | sudo tee /etc/sudoers.d/islet-lowpower >/dev/null && sudo chmod 440 /etc/sudoers.d/islet-lowpower && sudo visudo -c
+```
+
+Undo it with `sudo rm /etc/sudoers.d/islet-lowpower`.
+
+## Colours
+
+`Resources/palette/sync.sh` makes them when the wallpaper or light/dark mode changes, and
+passes them on where these are set up:
+
+- **Window border:** [JankyBorders](https://github.com/FelixKratz/JankyBorders), which islet
+  starts itself (`brew install FelixKratz/formulae/borders`)
+- **Rex:** as a theme, with its Remote Control on
+- **Obsidian:** as the CSS snippet `wallpaper-colors`, for the AnuPpuccin theme
+- **Zen:** as `chrome/zen-wallpaper.css`, in profiles whose `userChrome.css` uses `--canvas-*`
+
+`~/.cache/islet/sync.log` says what went wrong the last time.
+
+Brightness works for the built-in screen and Apple displays; macOS has no way to dim others.
+
+## Code
+
+- `Services/` hold the state and are told about changes.
+- `Widgets/` are written once and look the same in every layout.
+- `Layouts/` only place them.
+
+## Credits
+
+App icons: [sketchybar-app-font](https://github.com/kvndrsslr/sketchybar-app-font) (CC0), whose
+table of app names is in `Resources/app-icons.tsv`.

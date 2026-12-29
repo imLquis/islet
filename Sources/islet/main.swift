@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 
 // islet                     run the shell
@@ -5,6 +6,7 @@ import SwiftUI
 // islet toggle <panel>      open or close a panel on the main screen
 // islet snapshot <file>     draw the shell's windows into a PNG (needs no permission)
 // islet colors              make the colours from the wallpaper anew
+// islet login [on|off]      start at login, or say whether it does
 // islet quit
 MainActor.assumeIsolated {
     let arguments = Array(CommandLine.arguments.dropFirst())
@@ -23,8 +25,20 @@ MainActor.assumeIsolated {
             if command == "snapshot" { sent[1] = URL(fileURLWithPath: sent[1]).path }
             DistributedNotificationCenter.default().postNotificationName(channel, object: sent.joined(separator: "\n"), deliverImmediately: true)
             exit(0)
+        case ("login", 1),
+             ("login", 2) where ["on", "off"].contains(arguments[1]):
+            let app = SMAppService.mainApp
+            do {
+                if arguments.last == "on" { try app.register() } else if arguments.last == "off" { try app.unregister() }
+            } catch { print("could not change it: \(error.localizedDescription)") }
+            switch app.status {
+            case .enabled: print("on")
+            case .requiresApproval: print("waiting for your OK in System Settings > General > Login Items")
+            default: print("off")
+            }
+            exit(0)
         default:
-            print("usage: islet [layout [\(layouts.joined(separator: "|"))|next] | toggle <\(PanelKind.allCases.map(\.rawValue).joined(separator: "|"))> | colors | snapshot <file> | quit]")
+            print("usage: islet [layout [\(layouts.joined(separator: "|"))|next] | toggle <\(PanelKind.allCases.map(\.rawValue).joined(separator: "|"))> | colors | snapshot <file> | login [on|off] | quit]")
             exit(2)
         }
     }
