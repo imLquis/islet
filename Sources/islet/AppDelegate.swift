@@ -9,6 +9,7 @@ let channel = Notification.Name("islet.command")
         Settings.shared.start(); Theme.shared.start(); Clock.shared.start()
         Audio.output.start(); Audio.input.start(); WindowManager.shared.start(); Panels.shared.start()
         Battery.shared.start(); Agenda.shared.start(); Music.shared.start()
+        Brightness.shared.start(); Switches.shared.start(); MediaKeys.shared.start()
         Settings.shared.changed = { [weak self] in self?.rebuild() }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuild(force: true) }
@@ -29,12 +30,20 @@ let channel = Notification.Name("islet.command")
     private func rebuild(force: Bool = false) {
         let layout = Settings.shared.config.layout
         guard force || bars.first?.layout != layout else { return }
+        let open = Panels.shared.open, screen = Panels.shared.bar?.screen
         Panels.shared.close(animated: false)
         let old = bars
         bars = NSScreen.screens.map { Bar(screen: $0, layout: layout) } // new ones first: no flash
         old.forEach { $0.remove() }
         if !old.isEmpty { Theme.shared.layoutChanged() }
         if Settings.shared.config.manageGaps { Bar.gaps(layout).apply() }
+        // The control center switches layouts: open it again in the new one, once that is laid out
+        if let open, let bar = bars.first(where: { $0.screen == screen }) {
+            Task {
+                try? await Task.sleep(for: .milliseconds(100))
+                if Panels.shared.open == nil { Panels.shared.toggle(open, on: bar) }
+            }
+        }
     }
 
     private func run(_ words: [String]) {
@@ -59,7 +68,7 @@ let channel = Notification.Name("islet.command")
         image.lockFocus()
         NSColor(white: 0.45, alpha: 1).setFill()
         NSRect(origin: .zero, size: screen.size).fill()
-        for window in bar.windows + [Panels.shared.window].compactMap({ $0 }) {
+        for window in bar.windows + [Panels.shared.window, HUD.shared.window].compactMap({ $0 }) {
             guard let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
             view.cacheDisplay(in: view.bounds, to: rep)
             rep.draw(in: window.frame.offsetBy(dx: -screen.minX, dy: -screen.minY), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)

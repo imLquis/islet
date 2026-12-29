@@ -78,10 +78,15 @@ struct AudioDevice: Identifiable, Equatable { let id: AudioDeviceID; let name: S
         hasMute = mute != nil && Self.settable(device, muteKey)
         let silent = hasMute ? mute == 1 : level == 0
         let list = devicesNow()
+        // Changed from elsewhere, such as the keys or the headphones: show it. Not for another
+        // device's level, and not at the start.
+        let show = self === Audio.output && current != 0 && current == device
+            && (abs((level ?? 0) - (volume ?? 0)) > 0.005 || silent != muted)
         if current != device { current = device }
         if volume != level { volume = level }
         if muted != silent { muted = silent }
         if devices != list { devices = list }
+        if show { HUD.shared.show(.volume) }
     }
 
     private func devicesNow() -> [AudioDevice] {

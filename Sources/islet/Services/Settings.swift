@@ -8,6 +8,8 @@ struct Config: Codable {
     var font = "BlexMono Nerd Font Mono"
     /// Let the layout set OmniWM's outer gaps (the lines marked "theme.sh" in its settings)
     var manageGaps = true
+    /// More switches for the control center, next to the ones it always has
+    var switches: [CustomSwitch] = []
 
     init() {}
     init(from decoder: Decoder) throws {
@@ -15,6 +17,7 @@ struct Config: Codable {
         layout = (try? c.decode(LayoutKind.self, forKey: .layout)) ?? layout
         font = (try? c.decode(String.self, forKey: .font)) ?? font
         manageGaps = (try? c.decode(Bool.self, forKey: .manageGaps)) ?? manageGaps
+        switches = (try? c.decode([CustomSwitch].self, forKey: .switches)) ?? switches
     }
 }
 

@@ -2,7 +2,9 @@
 
 A small macOS shell in Swift: a bar and panels, with layouts you can switch. Works with
 OmniWM. Early test, with workspaces, pop-up apps, the app in front and its windows, music,
-mic, volume, battery, agenda, and a clock with a calendar.
+mic, volume, battery, agenda, and a clock with a calendar. Plus a dashboard (time, system
+load, month, music, next events), a control center, a power menu, and a display for volume
+and brightness changes.
 
 - **Services** (`Services/`) hold the state and are told about changes; nothing polls.
 - **Widgets** (`Widgets/`) are written once and look the same in every layout.
@@ -19,14 +21,28 @@ scripts/back.sh    # quit islet, start SketchyBar
 
 ```bash
 build/Islet.app/Contents/MacOS/islet layout next         # or: islands, capsule, full, frame
-build/Islet.app/Contents/MacOS/islet toggle clock        # or: app, music, mic, volume, battery, agenda
+build/Islet.app/Contents/MacOS/islet toggle clock        # or: dashboard, controls, power, app, music, ...
 ```
 
 Settings are in `~/.config/islet/config.json`: `layout`, `font`, and `manageGaps`, which
 lets a layout set OmniWM's outer gaps (the lines marked `theme.sh` in `settings.luau`).
 
 Click a widget for its panel. A right click is a shortcut: pause the music, mute the mic or
-the volume, switch Low Power Mode, open the event's link or Calendar.
+the volume, switch Low Power Mode, open the event's link or Calendar, lock the screen (on
+the power button).
+
+The control center can have switches of your own. Each is on while its `process` runs, and
+its `command` turns it over. `symbol` is an SF Symbols name. In `config.json`:
+
+```json
+"switches": [
+  { "name": "Grain", "symbol": "circle.dotted", "process": "grain", "command": "~/bin/grain.sh" }
+]
+```
+
+Volume and brightness keys: give islet Accessibility access (System Settings > Privacy &
+Security) and it handles them itself, so only its own display shows. Without it, macOS shows
+its display too. Brightness works for the built-in screen and Apple displays.
 
 macOS asks once for access to Calendar (agenda) and Music (cover and buttons).
 

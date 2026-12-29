@@ -82,11 +82,7 @@ private struct ProgressLine: View {
     let seek: (Double) -> Void
     var body: some View {
         GeometryReader { box in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.shared.raised.opacity(0.5))
-                Capsule().fill(Theme.shared.text).frame(width: box.size.width * min(max(value, 0), 1))
-            }
-            .frame(height: 3).frame(maxHeight: .infinity).contentShape(.rect)
+            LevelLine(value: value).frame(maxHeight: .infinity).contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).onEnded { seek(min(max($0.location.x / box.size.width, 0), 1)) })
         }
         .frame(height: 14)

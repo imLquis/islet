@@ -26,23 +26,36 @@ struct AgendaWidget: View {
 
 struct AgendaPanel: View {
     var body: some View {
-        let agenda = Agenda.shared, theme = Theme.shared, now = Clock.shared.now
         VStack(alignment: .leading, spacing: 0) {
-            Text(now.day)
-                .font(Style.font(Style.title, .bold)).foregroundStyle(theme.bright).padding(.horizontal, 8).frame(height: Style.row)
-            if agenda.denied {
+            Text(Clock.shared.now.day).font(Style.font(Style.title, .bold)).foregroundStyle(Theme.shared.bright)
+                .padding(.horizontal, 8).frame(height: Style.row)
+            AgendaList(events: Agenda.shared.today, none: "No events today")
+        }
+        .padding(8)
+        .frame(width: 320)
+    }
+}
+
+/// Events of today, one per row. A click opens the event's link, else Calendar.
+struct AgendaList: View {
+    let events: [AgendaEvent]
+    var limit = Int.max
+    let none: String
+
+    var body: some View {
+        let theme = Theme.shared, now = Clock.shared.now
+        VStack(spacing: 0) {
+            if Agenda.shared.denied {
                 row(nil, "Allow access in System Settings", "", theme.text, theme.dim)
-            } else if agenda.today.isEmpty {
-                row(nil, "No events today", "", theme.dim, theme.raised)
+            } else if events.isEmpty {
+                row(nil, none, "", theme.dim, theme.raised)
             }
-            ForEach(agenda.today) { event in
+            ForEach(events.prefix(limit)) { event in
                 let over = !event.allDay && event.end <= now, on = !event.allDay && event.start <= now && !over
                 row(event, event.title, event.allDay ? "All day" : "\(event.start.clock)–\(event.end.clock)",
                     over ? theme.dim : on ? theme.bright : theme.text, over ? theme.raised : event.color)
             }
         }
-        .padding(8)
-        .frame(width: 320)
     }
 
     private func row(_ event: AgendaEvent?, _ title: String, _ time: String, _ text: Color, _ dot: Color) -> some View {

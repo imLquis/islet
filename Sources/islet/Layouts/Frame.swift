@@ -5,6 +5,8 @@ struct FrameBar: View {
     let bar: Bar
     var body: some View {
         VStack(spacing: 6) {
+            PanelButton(kind: .dashboard, bar: bar, vertical: true)
+            line
             WorkspacesWidget(vertical: true)
             if !WindowManager.shared.popups.isEmpty {
                 line
@@ -16,6 +18,9 @@ struct FrameBar: View {
             ForEach([PanelKind.music, .agenda, .mic, .volume, .battery, .clock], id: \.self) {
                 PanelButton(kind: $0, bar: bar, vertical: true)
             }
+            line
+            PanelButton(kind: .controls, bar: bar, vertical: true)
+            PanelButton(kind: .power, bar: bar, vertical: true)
         }
         .padding(.vertical, Style.border + 4)
         .environment(\.onSurface, true)
@@ -47,20 +52,23 @@ struct FramePiece: View {
 /// flows into that. Each of these flares takes `flare` points of its box.
 struct AttachedShape: Shape {
     static let flare = Style.radius
-    enum Place { case free, onTop, onBottom, below } // below: out of a bar along the top
+    enum Place { case free, onTop, onBottom, below, above } // out of a bar along the top; of the border at the bottom
     let place: Place
 
     var padding: EdgeInsets {
         let r = Self.flare
         return switch place {
         case .free: EdgeInsets(top: r, leading: 0, bottom: r, trailing: 0)
-        case .below: EdgeInsets(top: 0, leading: r, bottom: 0, trailing: r)
+        case .below, .above: EdgeInsets(top: 0, leading: r, bottom: 0, trailing: r)
         case .onTop: EdgeInsets(top: 0, leading: 0, bottom: r, trailing: r)
         case .onBottom: EdgeInsets(top: r, leading: 0, bottom: 0, trailing: r)
         }
     }
 
     func path(in box: CGRect) -> Path {
+        if place == .above {
+            return AttachedShape(place: .below).path(in: box).applying(CGAffineTransform(scaleX: 1, y: -1).translatedBy(x: 0, y: -box.maxY))
+        }
         if place == .below { // free, with x and y swapped
             return AttachedShape(place: .free).path(in: CGRect(x: 0, y: 0, width: box.height, height: box.width))
                 .applying(CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0))

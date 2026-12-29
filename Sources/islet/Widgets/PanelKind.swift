@@ -2,10 +2,13 @@ import SwiftUI
 
 /// A widget that opens a panel. Layouts place the widget; the panel is the same everywhere.
 enum PanelKind: String, CaseIterable {
-    case app, music, mic, volume, battery, agenda, clock
+    case dashboard, app, music, mic, volume, battery, agenda, clock, controls, power
 
     @MainActor @ViewBuilder func widget(vertical: Bool) -> some View {
         switch self {
+        case .dashboard: icon("square.grid.2x2.fill")
+        case .controls: icon("slider.horizontal.3")
+        case .power: icon("power")
         case .app: AppWidget(vertical: vertical)
         case .music: MusicWidget(vertical: vertical)
         case .mic: AudioWidget(audio: .input, vertical: vertical)
@@ -16,8 +19,15 @@ enum PanelKind: String, CaseIterable {
         }
     }
 
+    @MainActor private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.shared.text).frame(width: 18, height: 14)
+    }
+
     @MainActor @ViewBuilder var panel: some View {
         switch self {
+        case .dashboard: DashboardPanel()
+        case .controls: ControlsPanel()
+        case .power: PowerPanel()
         case .app: AppPanel()
         case .music: MusicPanel()
         case .mic: AudioPanel(audio: .input)
@@ -40,7 +50,8 @@ enum PanelKind: String, CaseIterable {
 
     @MainActor func rightClick() {
         switch self {
-        case .app: break
+        case .dashboard, .controls, .app: break
+        case .power: PowerAction.lock.run()
         case .music: Music.shared.toggle()
         case .mic: Audio.input.toggleMute()
         case .volume: Audio.output.toggleMute()

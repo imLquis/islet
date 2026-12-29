@@ -33,21 +33,15 @@ struct AudioPanel: View {
                 }
                 .disabled(!audio.canMute)
             }
-            HStack(spacing: 10) {
-                Button { audio.toggleMute() } label: {
-                    Image(systemName: input ? "dial.medium" : audio.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text)
-                        .frame(width: 20, height: Style.row).contentShape(.rect)
+            if let volume = audio.volume {
+                LevelRow(symbol: input ? "dial.medium" : audio.symbol, value: volume, dimmed: audio.muted, press: input ? nil : { audio.toggleMute() }) {
+                    audio.set(volume: $0)
                 }
-                .buttonStyle(.plain).disabled(input)
-                if let volume = audio.volume {
-                    ThinSlider(value: volume) { audio.set(volume: $0) }.opacity(audio.muted ? 0.4 : 1)
-                    Text("\(Int((volume * 100).rounded()))%").font(Style.font(Style.body)).foregroundStyle(theme.text)
-                        .frame(width: 38, alignment: .trailing)
-                } else {
-                    Text("This device sets its own level").font(Style.font(Style.small)).foregroundStyle(theme.dim)
-                }
+                .padding(.bottom, 6)
+            } else {
+                Text("This device sets its own level").font(Style.font(Style.small)).foregroundStyle(theme.dim)
+                    .padding(.horizontal, 8).frame(height: Style.row)
             }
-            .padding(.horizontal, 8).padding(.bottom, 6)
             PanelHeading(input ? "Input" : "Output")
             ForEach(audio.devices) { device in
                 let current = device.id == audio.current

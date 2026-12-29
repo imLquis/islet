@@ -44,7 +44,6 @@ import SwiftUI
         })
         window.level = .popUpMenu
         self.window = window
-        if let size = window.contentView?.fittingSize, size.width > 0 { resize(to: size) }
         window.orderFrontRegardless()
         DispatchQueue.main.async { withAnimation(Style.motion) { state.visible = true } }
     }
@@ -55,7 +54,7 @@ import SwiftUI
         var frame = NSRect(origin: .zero, size: size)
         switch bar.layout {
         case .islands: // under the island, centred, but on the screen
-            frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX + 10), screen.maxX - 26 - size.width)
+            frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX + 26), screen.maxX - 26 - size.width)
             frame.origin.y = anchor.minY - 8 - size.height
         case .capsule: // under the bar, not past its ends
             frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX + Style.gap), screen.maxX - Style.gap - size.width)
@@ -71,7 +70,7 @@ import SwiftUI
             if fit != state.place { state.place = fit; return } // drawn anew, which brings us back here
             frame.origin.x = screen.minX + Style.barWidth
             frame.origin.y = switch state.place {
-            case .free, .below: anchor.midY - size.height / 2
+            case .free, .below, .above: anchor.midY - size.height / 2
             case .onTop: inside.maxY - size.height
             case .onBottom: inside.minY
             }
@@ -80,7 +79,7 @@ import SwiftUI
     }
 }
 
-@MainActor @Observable private final class PanelState {
+@MainActor @Observable final class PanelState {
     var visible = false // drives the animation
     var place = AttachedShape.Place.free
 }
@@ -92,24 +91,38 @@ private struct PanelView: View {
     let resized: (CGSize) -> Void
 
     var body: some View {
+        PanelChrome(attached: attached, state: state) { kind.panel }
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { resized($0) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// What a panel is drawn on: a floating card, or a shape that slides out of the bar or border
+struct PanelChrome<Content: View>: View {
+    let attached: Bool
+    let state: PanelState
+    @ViewBuilder let content: Content
+
+    var body: some View {
         let visible = state.visible, theme = Theme.shared
-        Group {
-            if attached {
-                let shape = AttachedShape(place: state.place), below = state.place == .below
-                kind.panel
-                    .padding(shape.padding)
-                    .background { shape.fill(theme.surface) }
-                    .visualEffect { [visible] content, box in
-                        content.offset(x: visible || below ? 0 : -box.size.width, y: visible || !below ? 0 : -box.size.height)
-                    }
-            } else {
-                kind.panel
-                    .background { RoundedRectangle(cornerRadius: Style.radius).fill(theme.surface.opacity(0.95)).strokeBorder(theme.border) }
-                    .opacity(visible ? 1 : 0).offset(y: visible ? 0 : -8)
+        if attached {
+            let shape = AttachedShape(place: state.place)
+            let away: CGSize = switch state.place {
+            case .below: CGSize(width: 0, height: -1)
+            case .above: CGSize(width: 0, height: 1)
+            case .free, .onTop, .onBottom: CGSize(width: -1, height: 0)
             }
+            content
+                .padding(shape.padding)
+                .background { shape.fill(theme.surface) }
+                .visualEffect { [visible, away] content, box in
+                    content.offset(x: visible ? 0 : away.width * box.size.width, y: visible ? 0 : away.height * box.size.height)
+                }
+        } else {
+            content
+                .background { RoundedRectangle(cornerRadius: Style.radius).fill(theme.surface.opacity(0.95)).strokeBorder(theme.border) }
+                .opacity(visible ? 1 : 0).offset(y: visible ? 0 : -8)
         }
-        .fixedSize()
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { resized($0) }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }

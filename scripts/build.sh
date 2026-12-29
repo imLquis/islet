@@ -21,7 +21,7 @@ cat > "$app/Contents/Info.plist" <<'P'
   <key>NSCalendarsFullAccessUsageDescription</key>
   <string>islet shows your current and next event, and today's events, in the bar.</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>islet shows the song that Music plays, with buttons to pause and skip.</string>
+  <string>islet shows and controls the song that Music plays, and asks macOS to log out, restart or shut down when you choose so.</string>
 </dict></plist>
 P
 # With a certificate, macOS remembers the Calendar and Music permissions from build to build.

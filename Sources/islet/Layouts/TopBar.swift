@@ -7,6 +7,8 @@ struct TopBar: View {
     var body: some View {
         let theme = Theme.shared, capsule = bar.layout == .capsule
         HStack(spacing: 2) {
+            PanelButton(kind: .dashboard, bar: bar, vertical: false)
+            line
             WorkspacesWidget(vertical: false)
             if !WindowManager.shared.popups.isEmpty {
                 line
@@ -15,7 +17,7 @@ struct TopBar: View {
             line
             PanelButton(kind: .app, bar: bar, vertical: false)
             Spacer(minLength: 0)
-            ForEach([PanelKind.music, .mic, .volume, .battery, .agenda, .clock], id: \.self) {
+            ForEach([PanelKind.music, .mic, .volume, .battery, .agenda, .clock, .controls, .power], id: \.self) {
                 PanelButton(kind: $0, bar: bar, vertical: false)
             }
         }
