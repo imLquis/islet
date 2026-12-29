@@ -35,14 +35,14 @@ import SwiftUI
     @ObservationIgnored private var pending: Task<Void, Never>?
 
     /// Makes new colours if the wallpaper or light/dark changed; load() picks them up
-    private func sync() {
+    func sync(force: Bool = false) {
         pending?.cancel()
         pending = Task {
             try? await Task.sleep(for: .milliseconds(500)) // several changes come at once
             guard !Task.isCancelled, let script = Bundle.main.url(forResource: "sync", withExtension: "sh", subdirectory: "palette") else { return }
             let picture = NSScreen.screens.first.flatMap { NSWorkspace.shared.desktopImageURL(for: $0)?.path } ?? ""
             let edge = Settings.shared.config.layout == .frame ? "left" : "top"
-            await Shell.run("/bin/bash", [script.path, picture, edge])
+            await Shell.run("/bin/bash", [script.path, picture, edge] + (force ? ["force"] : []))
         }
     }
 

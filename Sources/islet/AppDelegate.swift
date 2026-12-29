@@ -45,6 +45,7 @@ let channel = Notification.Name("islet.command")
         case "toggle":
             if let kind = PanelKind(rawValue: words[1]), let bar = bars.first { Panels.shared.toggle(kind, on: bar) }
         case "snapshot": snapshot(words[1])
+        case "colors": Theme.shared.sync(force: true)
         case "quit": NSApp.terminate(nil)
         default: break
         }

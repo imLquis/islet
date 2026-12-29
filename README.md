@@ -30,6 +30,8 @@ macOS asks once for access to Calendar (agenda) and Music (cover and buttons).
 Colours come from the wallpaper: `Resources/palette/sync.sh` makes them when the wallpaper or
 light/dark mode changes, and passes them on to Rex, Obsidian, Zen and the window border
 (JankyBorders), where those are set up.
+`islet colors` makes them anew; `~/.cache/islet/sync.log` says what went wrong. For Obsidian
+vaults in iCloud Drive, islet needs Full Disk Access (System Settings > Privacy & Security).
 
 Needs [sketchybar-app-font](https://github.com/kvndrsslr/sketchybar-app-font) for the app
 icons, `jq`, and `python3` from the Xcode command line tools.

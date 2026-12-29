@@ -18,6 +18,7 @@ WM_HOME="${WALLPAPER_MACHINE_HOME:-$HOME/Library/Application Support/WallpaperMa
 STATUS="$WM_HOME/status.json"
 STAMP="$CACHE/wallpaper.stamp"
 mkdir -p "$CACHE"
+exec 2>"$CACHE/sync.log"     # what went wrong the last time
 
 # Identity of the wallpaper: WallpaperMachine's id while that runs, else the desktop picture
 current_key() {
@@ -68,7 +69,7 @@ obsidian_sync() {
   list="$HOME/Library/Application Support/obsidian/obsidian.json"
   [ -s "$css" ] && [ -s "$list" ] || return 0
   jq -r '.vaults[].path' "$list" 2>/dev/null | while IFS= read -r vault; do
-    [ -d "$vault/.obsidian" ] || continue
+    ls "$vault/.obsidian" >/dev/null || continue     # says why, if macOS does not allow it
     mkdir -p "$vault/.obsidian/snippets"
     cmp -s "$css" "$vault/.obsidian/snippets/wallpaper-colors.css" \
       || cp "$css" "$vault/.obsidian/snippets/wallpaper-colors.css"

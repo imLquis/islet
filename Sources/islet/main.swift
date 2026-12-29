@@ -4,6 +4,7 @@ import SwiftUI
 // islet layout [name|next]  switch the layout, or print it
 // islet toggle <panel>      open or close a panel on the main screen
 // islet snapshot <file>     draw the shell's windows into a PNG (needs no permission)
+// islet colors              make the colours from the wallpaper anew
 // islet quit
 MainActor.assumeIsolated {
     let arguments = Array(CommandLine.arguments.dropFirst())
@@ -17,13 +18,13 @@ MainActor.assumeIsolated {
             exit(0)
         case ("layout", 2) where layouts.contains(arguments[1]) || arguments[1] == "next",
              ("toggle", 2) where PanelKind(rawValue: arguments[1]) != nil,
-             ("snapshot", 2), ("quit", 1):
+             ("snapshot", 2), ("colors", 1), ("quit", 1):
             var sent = arguments
             if command == "snapshot" { sent[1] = URL(fileURLWithPath: sent[1]).path }
             DistributedNotificationCenter.default().postNotificationName(channel, object: sent.joined(separator: "\n"), deliverImmediately: true)
             exit(0)
         default:
-            print("usage: islet [layout [\(layouts.joined(separator: "|"))|next] | toggle <\(PanelKind.allCases.map(\.rawValue).joined(separator: "|"))> | snapshot <file> | quit]")
+            print("usage: islet [layout [\(layouts.joined(separator: "|"))|next] | toggle <\(PanelKind.allCases.map(\.rawValue).joined(separator: "|"))> | colors | snapshot <file> | quit]")
             exit(2)
         }
     }
