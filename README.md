@@ -14,11 +14,12 @@ happens, and about 30 MB of memory.
 - `full`: a flat bar from edge to edge, which panels grow out of
 - `frame`: a slim bar on any side and a thin border around the screen
 
-**In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic and volume,
-battery, clock with the next event, notifications. Rest the mouse on one and its panel opens
-right there; move to the next one and it glides over. It closes when the mouse leaves. Click to
-keep it open, and click again to close it. There are also a dashboard, a control center, a
-power menu, and a display for volume and brightness changes.
+**In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic and volume, battery,
+clock with the next event, notifications. Rest the mouse on one and its panel opens right there;
+move to the next one and it glides over. It closes when the mouse leaves. Click the widget or
+anywhere on the panel to keep it open, marked by a line next to the widget; click the widget
+again or elsewhere to close it. There are also a dashboard, a control center, a power menu, and
+a display for volume and brightness changes.
 
 In `frame`, rest the mouse on the middle of the bottom edge to open the music, of the left
 edge for the sound, or of the right edge for the notifications. They open where the mouse is
@@ -35,8 +36,9 @@ during a Focus, and while the screen is shared. DisplayLink counts as sharing, s
 monitor allow notifications for that in System Settings > Notifications. If several come within
 a second, some may be missing too.
 
-A right click is a shortcut: pause the music, mute the mic or the volume, switch Low Power
-Mode, open the event's link or Calendar, clear the notifications, or lock the screen (on the power button).
+A right click is a shortcut: pause the music, mute the mic or the volume, switch Low Power Mode,
+open the event's link or Calendar, clear the notifications, or lock the screen (on the power
+button).
 
 ## Install
 

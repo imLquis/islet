@@ -2,47 +2,65 @@ import SwiftUI
 
 /// Opens one panel at a time, where the mouse is: at the widget under it, or at the edge
 /// of the screen that was pushed. From one widget to the next the same panel glides along the bar.
-/// If the mouse opened it, it closes when the mouse leaves; after a click it stays. Both close on
-/// a click elsewhere or when another window or workspace comes to the front.
+/// If the mouse opened it, it closes when the mouse leaves. A click on its widget or anywhere on
+/// it keeps it open. Both close on a click elsewhere or when another window or workspace comes to
+/// the front.
 @MainActor @Observable final class Panels {
     static let shared = Panels()
     private(set) var open: PanelKind?
+    private(set) var kept = false // open until a click closes it
+    @ObservationIgnored private var changed = Date.distantPast // when it opened, moved or was kept
     @ObservationIgnored private(set) weak var bar: Bar?
     /// As big as the space next to the bar, so that the panel can move in it. Where it is empty,
     /// clicks go to the windows below.
     @ObservationIgnored private(set) var window: ShellWindow?
     @ObservationIgnored private var state = PanelState()
     @ObservationIgnored private var clicks: Any?
+    @ObservationIgnored private var ownClicks: Any?
     @ObservationIgnored private var waiting: Task<Void, Never>? // until the mouse has rested on a widget
     @ObservationIgnored private var leaving: Task<Void, Never>? // if the panel closes when the mouse leaves
+    @ObservationIgnored private var settling: Task<Void, Never>? // until the panel is where it goes
 
     func start() {
         // Only sees clicks in other apps, which are the ones that should close it
         clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { _ in
             MainActor.assumeIsolated { Panels.shared.close() }
         }
+        // And this one those in islet: any click on the panel keeps it
+        ownClicks = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+            MainActor.assumeIsolated {
+                let panels = Panels.shared
+                if let window = panels.window, event.window === window, !panels.kept { panels.keep() }
+            }
+            return event
+        }
         WindowManager.shared.focusChanged = { Panels.shared.close() }
     }
 
-    /// A click. On a panel that only came with the mouse it keeps that open, else it opens or closes.
+    /// A click on a widget. The first one keeps its panel open, the next one closes it; but not
+    /// right after something changed, as that is a double click or was meant for what was there.
     func toggle(_ kind: PanelKind, on bar: Bar) {
         waiting?.cancel()
-        let came = leaving != nil // with the mouse
-        stay()
-        if open != kind || self.bar !== bar { show(kind, on: bar) } else if !came { close() }
+        if open != kind || self.bar !== bar {
+            show(kind, on: bar)
+            keep()
+        } else if !kept {
+            keep()
+        } else if Date().timeIntervalSince(changed) > 0.5 {
+            close()
+        }
     }
 
     /// The mouse came to a widget, or left it. Resting there for a moment opens its panel; just
-    /// passing over it does not.
+    /// passing over it does not, and nothing does while a panel is kept open.
     func hover(_ kind: PanelKind, on bar: Bar, _ inside: Bool) {
         waiting?.cancel()
-        guard inside, kind.available, open != kind || self.bar !== bar else { return }
+        guard inside, !kept, kind.available, open != kind || self.bar !== bar else { return }
         waiting = Task {
             try? await Task.sleep(for: .milliseconds(open == nil ? 150 : 80))
-            guard !Task.isCancelled, NSEvent.pressedMouseButtons == 0, !bar.covered else { return }
-            let kept = open != nil && leaving == nil && self.bar === bar // clicked before: stays open
+            guard !Task.isCancelled, !kept, NSEvent.pressedMouseButtons == 0, !bar.covered else { return }
             show(kind, on: bar)
-            if !kept { closeWhenLeft() }
+            closeWhenLeft()
         }
     }
 
@@ -72,16 +90,19 @@ import SwiftUI
         }
     }
 
-    private func stay() {
+    private func keep() {
+        guard open != nil else { return }
         leaving?.cancel()
-        leaving = nil
+        kept = true
+        changed = Date()
     }
 
     func close(animated: Bool = true) {
         waiting?.cancel()
-        stay()
+        leaving?.cancel()
         guard open != nil else { return }
         open = nil
+        kept = false
         guard let old = window else { return }
         window = nil
         guard animated else { return old.orderOut(nil) }
@@ -93,11 +114,15 @@ import SwiftUI
         guard kind.available, bar.anchor(kind) != nil else { return }
         if open != nil, self.bar === bar, edge == nil, !state.pushed { // from widget to widget
             open = kind
+            kept = false
+            changed = Date()
+            state.settled = false
             return withAnimation(Style.glide) { state.kind = kind }
         }
         close()
         self.bar = bar
         open = kind
+        changed = Date()
         let state = PanelState() // its own, as the panel before may still be closing
         state.kind = kind
         state.edge = edge ?? bar.side
@@ -129,10 +154,18 @@ import SwiftUI
         }
         let deep = switch state.edge { case .left, .top: 0.0; case .right: space.width - size.width; case .bottom: space.height - size.height }
         let box = CGRect(origin: vertical ? CGPoint(x: deep, y: start) : CGPoint(x: start, y: deep), size: size)
+        state.goal = box
+        let state = state
+        if !state.settled {
+            settling?.cancel()
+            settling = Task {
+                try? await Task.sleep(for: .milliseconds(250))
+                if !Task.isCancelled { state.settled = true }
+            }
+        }
         guard !state.visible else { return withAnimation(Style.glide) { state.box = box; state.corner = corner } }
         state.box = box
         state.corner = corner
-        let state = state
         DispatchQueue.main.async { if self.state === state, self.open != nil { withAnimation(Style.motion) { state.visible = true } } }
     }
 }
@@ -145,6 +178,8 @@ import SwiftUI
     var edge = Side.top // that it grows out of
     var corner: Side.Corner? // that it sits in
     var box = CGRect.zero // in its window, from the top left
+    var goal = CGRect.zero // where the box is moving to
+    var settled = false // it has arrived there
 }
 
 /// The space next to the bar with the panel in it
@@ -163,8 +198,16 @@ private struct PanelStage: View {
             }
             .frame(width: box.width, height: box.height, alignment: alignment)
             .clipped()
+            .allowsHitTesting(state.settled) // a click on its way only keeps it
         }
         .offset(x: box.minX, y: box.minY)
+        .background(alignment: .topLeading) {
+            // On its way, its place already takes the clicks: as good as invisible, but with
+            // nothing there they would go to the window below, and close it
+            if !state.settled {
+                Color.black.opacity(0.02).frame(width: state.goal.width, height: state.goal.height).offset(x: state.goal.minX, y: state.goal.minY)
+            }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 

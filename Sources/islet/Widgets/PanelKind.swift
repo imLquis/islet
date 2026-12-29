@@ -77,12 +77,27 @@ struct PanelButton: View {
                         RoundedRectangle(cornerRadius: vertical ? Style.islandRadius : Style.chip / 2).fill(Theme.shared.raised.opacity(open ? 0.75 : hovering ? 0.3 : 0))
                     }
                 }
+                .overlay(alignment: mark) {
+                    if open, Panels.shared.kept { // a line on the outer side: it stays open
+                        Capsule().fill(Theme.shared.bright).frame(width: vertical ? 2 : 14, height: vertical ? 14 : 2)
+                            .offset(x: vertical ? (mark == .leading ? -4 : 4) : 0, y: vertical || !onSurface ? 0 : mark == .top ? -3 : 3)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(Style.motion, value: Panels.shared.kept)
                 .contentShape(.rect)
                 .modifier(Anchor(kinds: onSurface ? [kind] : [], bar: bar))
                 .onTapGesture { Panels.shared.toggle(kind, on: bar) }
                 .overlay { if kind != .volume { RightClick { Panels.shared.close(); kind.rightClick() } } }
                 .onHover { hovering = $0; Panels.shared.hover(kind, on: bar, $0) } // outside the overlay, which would hide the mouse from it
         }
+    }
+}
+
+extension PanelButton {
+    /// The side of the bar at the edge of the screen
+    private var mark: Alignment {
+        switch bar.side { case .left: .leading; case .right: .trailing; case .top: .top; case .bottom: .bottom }
     }
 }
 
