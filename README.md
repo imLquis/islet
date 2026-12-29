@@ -6,8 +6,11 @@ mic, volume, battery, agenda, and a clock with a calendar.
 
 - **Services** (`Services/`) hold the state and are told about changes; nothing polls.
 - **Widgets** (`Widgets/`) are written once and look the same in every layout.
-- **Layouts** (`Layouts/`) only place them: `islands` (floating, on top) and `frame` (a slim
-  bar on the left and a thin border around the screen).
+- **Layouts** (`Layouts/`) only place them:
+  - `islands`: separate floating islands along the top
+  - `capsule`: one floating, round bar along the top
+  - `full`: a flat bar from edge to edge, which panels grow out of
+  - `frame`: a slim bar on the left and a thin border around the screen
 
 ```bash
 scripts/try.sh     # build if needed, stop SketchyBar, start islet
@@ -15,7 +18,7 @@ scripts/back.sh    # quit islet, start SketchyBar
 ```
 
 ```bash
-build/Islet.app/Contents/MacOS/islet layout next         # or: islands, frame
+build/Islet.app/Contents/MacOS/islet layout next         # or: islands, capsule, full, frame
 build/Islet.app/Contents/MacOS/islet toggle clock        # or: app, music, mic, volume, battery, agenda
 ```
 

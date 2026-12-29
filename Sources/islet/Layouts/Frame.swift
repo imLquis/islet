@@ -18,6 +18,7 @@ struct FrameBar: View {
             }
         }
         .padding(.vertical, Style.border + 4)
+        .environment(\.onSurface, true)
         .frame(width: Style.barWidth)
     }
 
@@ -46,19 +47,24 @@ struct FramePiece: View {
 /// flows into that. Each of these flares takes `flare` points of its box.
 struct AttachedShape: Shape {
     static let flare = Style.radius
-    enum Place { case free, onTop, onBottom }
+    enum Place { case free, onTop, onBottom, below } // below: out of a bar along the top
     let place: Place
 
     var padding: EdgeInsets {
         let r = Self.flare
         return switch place {
         case .free: EdgeInsets(top: r, leading: 0, bottom: r, trailing: 0)
+        case .below: EdgeInsets(top: 0, leading: r, bottom: 0, trailing: r)
         case .onTop: EdgeInsets(top: 0, leading: 0, bottom: r, trailing: r)
         case .onBottom: EdgeInsets(top: r, leading: 0, bottom: 0, trailing: r)
         }
     }
 
     func path(in box: CGRect) -> Path {
+        if place == .below { // free, with x and y swapped
+            return AttachedShape(place: .free).path(in: CGRect(x: 0, y: 0, width: box.height, height: box.width))
+                .applying(CGAffineTransform(a: 0, b: 1, c: 1, d: 0, tx: 0, ty: 0))
+        }
         let r = Self.flare, right = place == .free ? box.maxX : box.maxX - r
         var p = Path()
         p.move(to: .zero)

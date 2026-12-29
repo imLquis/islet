@@ -66,8 +66,8 @@ import SwiftUI
         func set(_ key: String, _ path: ReferenceWritableKeyPath<Theme, Color>) {
             if let v = values[key] { self[keyPath: path] = Color(hex: v & 0xFFFFFF, alpha: Double(v >> 24) / 255) }
         }
-        // The Frame is one big surface: a strong tint that suits small islands is too much there
-        if Settings.shared.config.layout == .frame {
+        // The others are one big surface: a strong tint that suits small islands is too much there
+        if Settings.shared.config.layout != .islands {
             for (key, saturation, brightness) in [("GREY_1", 0.5, 0.75), ("GREY_2", 0.55, 0.8)] {
                 values[key] = values[key].map { Self.toned($0, saturation: saturation, brightness: brightness) }
             }

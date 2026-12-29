@@ -8,6 +8,8 @@ enum Style {
     static let row: CGFloat = 30        // list rows
     static let pad: CGFloat = 14        // inside panels
     static let gap: CGFloat = 16        // between windows
+    static let topBar: CGFloat = 32   // Full and Capsule: the bar
+    static let chip: CGFloat = 24     // and what lights up on it
     static let barWidth: CGFloat = 40   // Frame: the bar
     static let border: CGFloat = 8      // Frame: the other three edges
     static let motion = Animation.easeOut(duration: 0.18)

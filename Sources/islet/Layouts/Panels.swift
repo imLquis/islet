@@ -37,8 +37,9 @@ import SwiftUI
         self.bar = bar
         open = kind
         let state = PanelState() // its own, as the panel before may still be closing
+        if bar.layout == .full { state.place = .below }
         self.state = state
-        let window = ShellWindow(frame: .zero, view: PanelView(kind: kind, attached: bar.layout == .frame, state: state) { [weak self] size in
+        let window = ShellWindow(frame: .zero, view: PanelView(kind: kind, attached: bar.layout == .frame || bar.layout == .full, state: state) { [weak self] size in
             if self?.state === state { self?.resize(to: size) }
         })
         window.level = .popUpMenu
@@ -56,6 +57,12 @@ import SwiftUI
         case .islands: // under the island, centred, but on the screen
             frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX + 10), screen.maxX - 26 - size.width)
             frame.origin.y = anchor.minY - 8 - size.height
+        case .capsule: // under the bar, not past its ends
+            frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX + Style.gap), screen.maxX - Style.gap - size.width)
+            frame.origin.y = screen.maxY - Style.border - Style.topBar - 8 - size.height
+        case .full: // out of the bar
+            frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX), screen.maxX - size.width)
+            frame.origin.y = screen.maxY - Style.topBar - size.height
         case .frame: // beside the widget, or on the border if it would nearly touch that
             let r = AttachedShape.flare, inside = screen.insetBy(dx: 0, dy: Style.border)
             let body = size.height - (state.place == .free ? 2 * r : r) // without the flares
@@ -64,7 +71,7 @@ import SwiftUI
             if fit != state.place { state.place = fit; return } // drawn anew, which brings us back here
             frame.origin.x = screen.minX + Style.barWidth
             frame.origin.y = switch state.place {
-            case .free: anchor.midY - size.height / 2
+            case .free, .below: anchor.midY - size.height / 2
             case .onTop: inside.maxY - size.height
             case .onBottom: inside.minY
             }
@@ -88,11 +95,13 @@ private struct PanelView: View {
         let visible = state.visible, theme = Theme.shared
         Group {
             if attached {
-                let shape = AttachedShape(place: state.place)
+                let shape = AttachedShape(place: state.place), below = state.place == .below
                 kind.panel
                     .padding(shape.padding)
                     .background { shape.fill(theme.surface) }
-                    .visualEffect { [visible] content, box in content.offset(x: visible ? 0 : -box.size.width) }
+                    .visualEffect { [visible] content, box in
+                        content.offset(x: visible || below ? 0 : -box.size.width, y: visible || !below ? 0 : -box.size.height)
+                    }
             } else {
                 kind.panel
                     .background { RoundedRectangle(cornerRadius: Style.radius).fill(theme.surface.opacity(0.95)).strokeBorder(theme.border) }

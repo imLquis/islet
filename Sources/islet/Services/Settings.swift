@@ -1,6 +1,6 @@
 import Foundation
 
-enum LayoutKind: String, Codable, CaseIterable { case islands, frame }
+enum LayoutKind: String, Codable, CaseIterable { case islands, capsule, full, frame }
 
 /// ~/.config/islet/config.json. Missing keys keep their defaults; edits apply at once.
 struct Config: Codable {

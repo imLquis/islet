@@ -6,7 +6,7 @@ import SwiftUI
     let layout: LayoutKind
     var anchors: [PanelKind: CGRect] = [:] // in the bar window, from its top left
     private(set) var windows: [NSWindow] = []
-    private var main: NSWindow!
+    private var main: NSWindow? // the one with the widgets
 
     init(screen: NSScreen, layout: LayoutKind) {
         self.screen = screen
@@ -15,6 +15,9 @@ import SwiftUI
         switch layout {
         case .islands:
             main = add(NSRect(x: f.minX, y: f.maxY - 40, width: f.width, height: 40), IslandsBar(bar: self))
+        case .full, .capsule:
+            let height = Style.topBar + (layout == .capsule ? Style.border : 0)
+            main = add(NSRect(x: f.minX, y: f.maxY - height, width: f.width, height: height), TopBar(bar: self))
         case .frame:
             // The border is made of four windows, not one as big as the screen: less memory,
             // and nothing in the way of clicks. Together they show one drawing.
@@ -37,6 +40,8 @@ import SwiftUI
         let gap = Int(Style.gap)
         switch layout {
         case .islands: return Gaps(top: 48, bottom: gap, left: gap, right: gap)
+        case .full: return Gaps(top: Int(Style.topBar) + gap, bottom: gap, left: gap, right: gap)
+        case .capsule: return Gaps(top: Int(Style.border + Style.topBar) + 12, bottom: gap, left: gap, right: gap)
         case .frame:
             let edge = Int(Style.border) + 10
             return Gaps(top: edge, bottom: edge, left: Int(Style.barWidth) + 10, right: edge)
@@ -45,10 +50,15 @@ import SwiftUI
 
     /// The widget's place on the screen
     func anchor(_ kind: PanelKind) -> NSRect? {
-        anchors[kind].map { NSRect(x: main.frame.minX + $0.minX, y: main.frame.maxY - $0.maxY, width: $0.width, height: $0.height) }
+        guard let main else { return nil }
+        return anchors[kind].map { NSRect(x: main.frame.minX + $0.minX, y: main.frame.maxY - $0.maxY, width: $0.width, height: $0.height) }
     }
 
-    func remove() { windows.forEach { $0.orderOut(nil) }; windows = [] }
+    func remove() {
+        windows.forEach { $0.orderOut(nil) }
+        windows = []
+        main = nil // its views hold this bar, so neither would ever go
+    }
 
     private func add(_ frame: NSRect, _ view: some View) -> NSWindow {
         let window = ShellWindow(frame: frame, view: view)

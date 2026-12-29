@@ -56,6 +56,7 @@ struct PanelButton: View {
     let kind: PanelKind
     let bar: Bar
     let vertical: Bool
+    @Environment(\.onSurface) private var onSurface
     @State private var hovering = false
 
     var body: some View {
@@ -63,15 +64,15 @@ struct PanelButton: View {
             let open = Panels.shared.open == kind && Panels.shared.bar === bar
             kind.widget(vertical: vertical)
                 .padding(vertical ? .vertical : .horizontal, vertical ? 7 : 10)
-                .frame(width: vertical ? 28 : nil, height: vertical ? nil : Style.islandHeight)
+                .frame(width: vertical ? 28 : nil, height: vertical ? nil : onSurface ? Style.chip : Style.islandHeight)
                 .background {
-                    if vertical {
-                        RoundedRectangle(cornerRadius: Style.islandRadius).fill(Theme.shared.raised.opacity(open ? 0.75 : hovering ? 0.3 : 0))
+                    if onSurface {
+                        RoundedRectangle(cornerRadius: vertical ? Style.islandRadius : Style.chip / 2).fill(Theme.shared.raised.opacity(open ? 0.75 : hovering ? 0.3 : 0))
                     }
                 }
                 .contentShape(.rect)
                 .onHover { hovering = $0 }
-                .modifier(Anchor(kinds: vertical ? [kind] : [], bar: bar))
+                .modifier(Anchor(kinds: onSurface ? [kind] : [], bar: bar))
                 .onTapGesture { Panels.shared.toggle(kind, on: bar) }
                 .overlay(RightClick { Panels.shared.close(); kind.rightClick() })
         }
