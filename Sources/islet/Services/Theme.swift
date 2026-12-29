@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Colours from the wallpaper. The file is written by the dotfiles' wallsync.sh; until this
-/// project makes its own palette, that script (run by SketchyBar) has to do it.
+/// Colours from the wallpaper, made by Resources/palette/sync.sh
 @MainActor @Observable final class Theme {
     static let shared = Theme()
     private(set) var surface = Color(hex: 0x181616)
@@ -11,14 +10,50 @@ import SwiftUI
     private(set) var bright = Color(hex: 0xE7E4E4)
     private(set) var border = Color(hex: 0xCECACA, alpha: 0.15)
     private(set) var red = Color(hex: 0xDC93AB)
+    private(set) var yellow = Color(hex: 0xC1D274)
 
     static let file = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".cache/sketchybar/wallpaper_colors.sh")
-    private var watcher: FileWatcher?
+        .appendingPathComponent(".cache/islet/wallpaper_colors.sh")
+    @ObservationIgnored private var watchers: [FileWatcher] = []
 
     func start() {
+        try? FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
         load()
-        watcher = FileWatcher(Self.file) { [weak self] in self?.load() }
+        let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        watchers = [FileWatcher(Self.file) { [weak self] in self?.load() }]
+        // macOS writes the first one when the wallpaper changes, WallpaperMachine the second
+        for file in ["com.apple.wallpaper/Store/Index.plist", "WallpaperMachine/status.json"] {
+            watchers.append(FileWatcher(support.appendingPathComponent(file)) { [weak self] in self?.sync() })
+        }
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sync() }
+        }
+        sync()
+    }
+
+    @ObservationIgnored private var pending: Task<Void, Never>?
+
+    /// Makes new colours if the wallpaper or light/dark changed; load() picks them up
+    private func sync() {
+        pending?.cancel()
+        pending = Task {
+            try? await Task.sleep(for: .milliseconds(500)) // several changes come at once
+            guard !Task.isCancelled, let script = Bundle.main.url(forResource: "sync", withExtension: "sh", subdirectory: "palette") else { return }
+            let picture = NSScreen.screens.first.flatMap { NSWorkspace.shared.desktopImageURL(for: $0)?.path } ?? ""
+            let edge = Settings.shared.config.layout == .frame ? "left" : "top"
+            await Shell.run("/bin/bash", [script.path, picture, edge])
+        }
+    }
+
+    func layoutChanged() {
+        load()
+        sync() // measures the part of the wallpaper behind the bar
+    }
+
+    private static func toned(_ hex: UInt32, saturation: Double, brightness: Double) -> UInt32 {
+        let v = [16, 8, 0].map { Double(hex >> $0 & 255) }, top = v.max()!
+        return v.map { UInt32(((top - (top - $0) * saturation) * brightness).rounded()) }.reduce(hex >> 24) { $0 << 8 | $1 }
     }
 
     private func load() {
@@ -31,8 +66,14 @@ import SwiftUI
         func set(_ key: String, _ path: ReferenceWritableKeyPath<Theme, Color>) {
             if let v = values[key] { self[keyPath: path] = Color(hex: v & 0xFFFFFF, alpha: Double(v >> 24) / 255) }
         }
+        // The Frame is one big surface: a strong tint that suits small islands is too much there
+        if Settings.shared.config.layout == .frame {
+            for (key, saturation, brightness) in [("GREY_1", 0.5, 0.75), ("GREY_2", 0.55, 0.8)] {
+                values[key] = values[key].map { Self.toned($0, saturation: saturation, brightness: brightness) }
+            }
+        }
         set("GREY_1", \.surface); set("GREY_2", \.raised); set("GREY_3", \.dim); set("GREY_4", \.text)
-        set("WHITE", \.bright); set("BAR_BORDER_COLOR", \.border); set("ACC_RED", \.red)
+        set("WHITE", \.bright); set("BAR_BORDER_COLOR", \.border); set("ACC_RED", \.red); set("ACC_YELLOW", \.yellow)
     }
 }
 

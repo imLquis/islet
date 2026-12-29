@@ -7,7 +7,7 @@ app=build/Islet.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/islet" "$app/Contents/MacOS/"
-cp Resources/* "$app/Contents/Resources/"
+cp -R Resources/* "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -18,7 +18,14 @@ cat > "$app/Contents/Info.plist" <<'P'
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>islet shows your current and next event, and today's events, in the bar.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>islet shows the song that Music plays, with buttons to pause and skip.</string>
 </dict></plist>
 P
-codesign --force --sign - "$app" 2>/dev/null
+# With a certificate, macOS remembers the Calendar and Music permissions from build to build.
+# Without one (-) it asks again after each.
+identity="$(security find-identity -v -p codesigning | awk '/Apple Development|Developer ID/ { print $2; exit }')"
+codesign --force --sign "${identity:--}" "$app"
 echo "built $app"

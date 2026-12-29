@@ -2,31 +2,56 @@ import SwiftUI
 
 /// A widget that opens a panel. Layouts place the widget; the panel is the same everywhere.
 enum PanelKind: String, CaseIterable {
-    case volume, clock
+    case app, music, mic, volume, battery, agenda, clock
 
     @MainActor @ViewBuilder func widget(vertical: Bool) -> some View {
         switch self {
-        case .volume: VolumeWidget(vertical: vertical)
+        case .app: AppWidget(vertical: vertical)
+        case .music: MusicWidget(vertical: vertical)
+        case .mic: AudioWidget(audio: .input, vertical: vertical)
+        case .volume: AudioWidget(audio: .output, vertical: vertical)
+        case .battery: BatteryWidget(vertical: vertical)
+        case .agenda: AgendaWidget(vertical: vertical)
         case .clock: ClockWidget(vertical: vertical)
         }
     }
 
     @MainActor @ViewBuilder var panel: some View {
         switch self {
-        case .volume: VolumePanel()
+        case .app: AppPanel()
+        case .music: MusicPanel()
+        case .mic: AudioPanel(audio: .input)
+        case .volume: AudioPanel(audio: .output)
+        case .battery: BatteryPanel()
+        case .agenda: AgendaPanel()
         case .clock: CalendarPanel()
+        }
+    }
+
+    /// False while there is nothing to show: no music, no battery
+    @MainActor var available: Bool {
+        switch self {
+        case .app: !WindowManager.shared.frontApp.isEmpty
+        case .music: Music.shared.song != nil
+        case .battery: Battery.shared.percent != nil
+        default: true
         }
     }
 
     @MainActor func rightClick() {
         switch self {
-        case .volume: Audio.shared.toggleMute()
-        case .clock: NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app"))
+        case .app: break
+        case .music: Music.shared.toggle()
+        case .mic: Audio.input.toggleMute()
+        case .volume: Audio.output.toggleMute()
+        case .battery: Battery.shared.set(lowPower: !Battery.shared.lowPower)
+        case .agenda: Agenda.shared.open(Agenda.shared.current)
+        case .clock: Agenda.shared.open(nil)
         }
     }
 }
 
-/// The widget with its click behaviour. Reports where it is, so its panel can open there.
+/// The widget with its click behaviour
 struct PanelButton: View {
     let kind: PanelKind
     let bar: Bar
@@ -34,23 +59,31 @@ struct PanelButton: View {
     @State private var hovering = false
 
     var body: some View {
-        let open = Panels.shared.open == kind && Panels.shared.bar === bar
-        kind.widget(vertical: vertical)
-            .padding(vertical ? .vertical : .horizontal, vertical ? 7 : 10)
-            .frame(width: vertical ? 28 : nil, height: vertical ? nil : Style.islandHeight)
-            .background {
-                let shape = RoundedRectangle(cornerRadius: Style.islandRadius), theme = Theme.shared
-                if vertical {
-                    shape.fill(theme.raised.opacity(open ? 0.75 : hovering ? 0.3 : 0))
-                } else {
-                    shape.fill(theme.surface.opacity(0.9)).strokeBorder(open ? theme.dim : theme.border)
+        if kind.available {
+            let open = Panels.shared.open == kind && Panels.shared.bar === bar
+            kind.widget(vertical: vertical)
+                .padding(vertical ? .vertical : .horizontal, vertical ? 7 : 10)
+                .frame(width: vertical ? 28 : nil, height: vertical ? nil : Style.islandHeight)
+                .background {
+                    if vertical {
+                        RoundedRectangle(cornerRadius: Style.islandRadius).fill(Theme.shared.raised.opacity(open ? 0.75 : hovering ? 0.3 : 0))
+                    }
                 }
-            }
-            .contentShape(.rect)
-            .onHover { hovering = $0 }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { bar.anchors[kind] = $0 }
-            .onTapGesture { Panels.shared.toggle(kind, on: bar) }
-            .overlay(RightClick { Panels.shared.close(); kind.rightClick() })
+                .contentShape(.rect)
+                .onHover { hovering = $0 }
+                .modifier(Anchor(kinds: vertical ? [kind] : [], bar: bar))
+                .onTapGesture { Panels.shared.toggle(kind, on: bar) }
+                .overlay(RightClick { Panels.shared.close(); kind.rightClick() })
+        }
+    }
+}
+
+/// Reports where a widget or island is, so that its panels can open there
+struct Anchor: ViewModifier {
+    let kinds: [PanelKind]
+    let bar: Bar
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { box in kinds.forEach { bar.anchors[$0] = box } }
     }
 }
 

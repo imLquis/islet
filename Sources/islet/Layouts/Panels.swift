@@ -6,8 +6,8 @@ import SwiftUI
     static let shared = Panels()
     private(set) var open: PanelKind?
     @ObservationIgnored private(set) weak var bar: Bar?
-    fileprivate(set) var visible = false // drives the animation
     @ObservationIgnored private(set) var window: ShellWindow?
+    @ObservationIgnored private var state = PanelState()
     @ObservationIgnored private var clicks: Any?
 
     func start() {
@@ -28,26 +28,24 @@ import SwiftUI
         guard let old = window else { return }
         window = nil
         guard animated else { return old.orderOut(nil) }
-        withAnimation(Style.motion) { visible = false } completion: { old.orderOut(nil) }
+        withAnimation(Style.motion) { state.visible = false } completion: { old.orderOut(nil) }
     }
 
     private func show(_ kind: PanelKind, on bar: Bar) {
-        guard let anchor = bar.anchor(kind) else { return }
+        guard kind.available, bar.anchor(kind) != nil else { return }
         window?.orderOut(nil)
         self.bar = bar
         open = kind
-        visible = false
-        // Panels are up to about 400 high: one this low would nearly touch the bottom border
-        let look: PanelLook = bar.layout == .islands ? .floating
-            : anchor.midY - bar.screen.frame.minY < 200 ? .onBorder : .attached
-        let window = ShellWindow(frame: .zero, view: PanelView(kind: kind, look: look) { [weak self] size in
-            self?.resize(to: size)
+        let state = PanelState() // its own, as the panel before may still be closing
+        self.state = state
+        let window = ShellWindow(frame: .zero, view: PanelView(kind: kind, attached: bar.layout == .frame, state: state) { [weak self] size in
+            if self?.state === state { self?.resize(to: size) }
         })
         window.level = .popUpMenu
         self.window = window
         if let size = window.contentView?.fittingSize, size.width > 0 { resize(to: size) }
         window.orderFrontRegardless()
-        DispatchQueue.main.async { withAnimation(Style.motion) { self.visible = true } }
+        DispatchQueue.main.async { withAnimation(Style.motion) { state.visible = true } }
     }
 
     private func resize(to size: CGSize) {
@@ -58,35 +56,46 @@ import SwiftUI
         case .islands: // under the island, centred, but on the screen
             frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX + 10), screen.maxX - 26 - size.width)
             frame.origin.y = anchor.minY - 8 - size.height
-        case .frame: // beside the widget, inside the border
+        case .frame: // beside the widget, or on the border if it would nearly touch that
+            let r = AttachedShape.flare, inside = screen.insetBy(dx: 0, dy: Style.border)
+            let body = size.height - (state.place == .free ? 2 * r : r) // without the flares
+            let fit: AttachedShape.Place = anchor.midY - body / 2 < inside.minY + 2 * r ? .onBottom
+                : anchor.midY + body / 2 > inside.maxY - 2 * r ? .onTop : .free
+            if fit != state.place { state.place = fit; return } // drawn anew, which brings us back here
             frame.origin.x = screen.minX + Style.barWidth
-            frame.origin.y = min(max(anchor.midY - size.height / 2, screen.minY + Style.border), screen.maxY - Style.border - size.height)
+            frame.origin.y = switch state.place {
+            case .free: anchor.midY - size.height / 2
+            case .onTop: inside.maxY - size.height
+            case .onBottom: inside.minY
+            }
         }
         window.setFrame(frame.integral, display: true)
     }
 }
 
-private enum PanelLook { case floating, attached, onBorder }
+@MainActor @Observable private final class PanelState {
+    var visible = false // drives the animation
+    var place = AttachedShape.Place.free
+}
 
 private struct PanelView: View {
     let kind: PanelKind
-    let look: PanelLook
+    let attached: Bool
+    let state: PanelState
     let resized: (CGSize) -> Void
 
     var body: some View {
-        let visible = Panels.shared.visible, theme = Theme.shared
+        let visible = state.visible, theme = Theme.shared
         Group {
-            if look != .floating {
-                let onBorder = look == .onBorder
+            if attached {
+                let shape = AttachedShape(place: state.place)
                 kind.panel
-                    .padding(.top, AttachedShape.flare)
-                    .padding(onBorder ? .trailing : .bottom, AttachedShape.flare)
-                    .background { AttachedShape(onBorder: onBorder).fill(theme.surface) }
+                    .padding(shape.padding)
+                    .background { shape.fill(theme.surface) }
                     .visualEffect { [visible] content, box in content.offset(x: visible ? 0 : -box.size.width) }
             } else {
                 kind.panel
                     .background { RoundedRectangle(cornerRadius: Style.radius).fill(theme.surface.opacity(0.95)).strokeBorder(theme.border) }
-                    .padding(1)
                     .opacity(visible ? 1 : 0).offset(y: visible ? 0 : -8)
             }
         }

@@ -7,7 +7,8 @@ let channel = Notification.Name("islet.command")
 
     func applicationDidFinishLaunching(_: Notification) {
         Settings.shared.start(); Theme.shared.start(); Clock.shared.start()
-        Audio.shared.start(); WindowManager.shared.start(); Panels.shared.start()
+        Audio.output.start(); Audio.input.start(); WindowManager.shared.start(); Panels.shared.start()
+        Battery.shared.start(); Agenda.shared.start(); Music.shared.start()
         Settings.shared.changed = { [weak self] in self?.rebuild() }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuild(force: true) }
@@ -32,6 +33,7 @@ let channel = Notification.Name("islet.command")
         let old = bars
         bars = NSScreen.screens.map { Bar(screen: $0, layout: layout) } // new ones first: no flash
         old.forEach { $0.remove() }
+        if !old.isEmpty { Theme.shared.layoutChanged() }
         if Settings.shared.config.manageGaps { Bar.gaps(layout).apply() }
     }
 

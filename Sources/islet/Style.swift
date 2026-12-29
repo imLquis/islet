@@ -62,3 +62,31 @@ struct RowButton<Label: View>: View {
         .onHover { hovering = $0 }
     }
 }
+
+/// Small dim text above a list
+struct PanelHeading: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(Style.font(Style.small)).foregroundStyle(Theme.shared.dim).padding(.horizontal, 8).frame(height: 24)
+    }
+}
+
+/// A round icon button, as in the music panel
+struct IconButton: View {
+    let symbol: String
+    var size: CGFloat = 13
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.shared.bright)
+                .frame(width: 32, height: 32)
+                .background(Theme.shared.raised.opacity(hovering ? 0.35 : 0), in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}

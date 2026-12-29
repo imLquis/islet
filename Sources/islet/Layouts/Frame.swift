@@ -6,13 +6,22 @@ struct FrameBar: View {
     var body: some View {
         VStack(spacing: 6) {
             WorkspacesWidget(vertical: true)
+            if !WindowManager.shared.popups.isEmpty {
+                line
+                PopupsWidget(vertical: true)
+            }
+            line
+            PanelButton(kind: .app, bar: bar, vertical: true)
             Spacer(minLength: 0)
-            PanelButton(kind: .volume, bar: bar, vertical: true)
-            PanelButton(kind: .clock, bar: bar, vertical: true)
+            ForEach([PanelKind.music, .agenda, .mic, .volume, .battery, .clock], id: \.self) {
+                PanelButton(kind: $0, bar: bar, vertical: true)
+            }
         }
         .padding(.vertical, Style.border + 4)
         .frame(width: Style.barWidth)
     }
+
+    private var line: some View { Capsule().fill(Theme.shared.raised.opacity(0.4)).frame(width: 16, height: 2) }
 }
 
 /// One window's part of the border: the screen, minus a rounded hole for the windows
@@ -32,27 +41,38 @@ struct FramePiece: View {
     }
 }
 
-/// A panel that grows out of the bar: rounded on the right, and flowing into the bar's
-/// edge above and below, or into the bottom border if it sits on that. The flares take
-/// `flare` points: at the top and bottom, or at the top and right.
+/// A panel that grows out of the bar: rounded on the right, and flowing into the bar's edge
+/// above and below. Near the top or bottom of the screen it sits on the border instead, and
+/// flows into that. Each of these flares takes `flare` points of its box.
 struct AttachedShape: Shape {
     static let flare = Style.radius
-    let onBorder: Bool
-    func path(in box: CGRect) -> Path {
+    enum Place { case free, onTop, onBottom }
+    let place: Place
+
+    var padding: EdgeInsets {
         let r = Self.flare
+        return switch place {
+        case .free: EdgeInsets(top: r, leading: 0, bottom: r, trailing: 0)
+        case .onTop: EdgeInsets(top: 0, leading: 0, bottom: r, trailing: r)
+        case .onBottom: EdgeInsets(top: r, leading: 0, bottom: 0, trailing: r)
+        }
+    }
+
+    func path(in box: CGRect) -> Path {
+        let r = Self.flare, right = place == .free ? box.maxX : box.maxX - r
         var p = Path()
-        p.move(to: CGPoint(x: 0, y: 0))
+        p.move(to: .zero)
         p.addArc(center: CGPoint(x: r, y: 0), radius: r, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
-        let right = onBorder ? box.maxX - r : box.maxX
         p.addArc(center: CGPoint(x: right - r, y: 2 * r), radius: r, startAngle: .degrees(-90), endAngle: .zero, clockwise: false)
-        if onBorder {
-            p.addArc(center: CGPoint(x: right + r, y: box.maxY - r), radius: r, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
-            p.addLine(to: CGPoint(x: 0, y: box.maxY))
-        } else {
+        if place == .free {
             p.addArc(center: CGPoint(x: right - r, y: box.maxY - 2 * r), radius: r, startAngle: .zero, endAngle: .degrees(90), clockwise: false)
             p.addArc(center: CGPoint(x: r, y: box.maxY), radius: r, startAngle: .degrees(-90), endAngle: .degrees(180), clockwise: true)
+        } else {
+            p.addArc(center: CGPoint(x: right + r, y: box.maxY - r), radius: r, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
+            p.addLine(to: CGPoint(x: 0, y: box.maxY))
         }
         p.closeSubpath()
-        return p
+        // On top: the same, upside down
+        return place == .onTop ? p.applying(CGAffineTransform(scaleX: 1, y: -1).translatedBy(x: 0, y: -box.maxY)) : p
     }
 }

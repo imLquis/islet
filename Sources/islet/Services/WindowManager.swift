@@ -1,16 +1,31 @@
-import Foundation
+import AppKit
 
 struct Workspace: Identifiable, Equatable {
     let id: String // the name, "1"
     var apps: [String]
 }
 
-/// OmniWM's workspaces. One long-running `omniwmctl subscribe` says when something changed;
+struct AppWindow: Identifiable, Equatable {
+    let id, app, title, workspace: String
+    let focused, visible: Bool
+    let slot: Int? // a pop-up's scratchpad
+}
+
+/// An app that OmniWM shows as a pop-up: a popup({...}) line in its init.luau
+struct PopupApp: Identifiable, Equatable {
+    let id: Int // the scratchpad slot
+    let bundle, name: String
+}
+
+/// OmniWM's workspaces and windows. One long-running `omniwmctl subscribe` says when something changed;
 /// only then are the windows asked for.
 @MainActor @Observable final class WindowManager {
     static let shared = WindowManager()
     private(set) var workspaces: [Workspace] = []
     private(set) var focused = ""
+    private(set) var windows: [AppWindow] = []
+    private(set) var popups: [PopupApp] = []
+    private(set) var frontApp = ""
     /// Called when the workspace or window in front changes: closes an open panel
     @ObservationIgnored var focusChanged: () -> Void = {}
 
@@ -22,19 +37,53 @@ struct Workspace: Identifiable, Equatable {
     @ObservationIgnored private var frontWindow: String?
 
     func start() {
+        loadPopups()
+        frontApp = NSWorkspace.shared.frontmostApplication?.localizedName ?? ""
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { if app?.activationPolicy == .regular, let name = app?.localizedName { WindowManager.shared.frontApp = name } }
+        }
+        connect()
+    }
+
+    private func connect() {
         refresh()
         subscribe()
+    }
+
+    private func loadPopups() {
+        let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/omniwm/init.luau")
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return }
+        popups = text.split(separator: "\n").compactMap { line in
+            guard line.hasPrefix("popup("), let match = line.firstMatch(of: /bundleId = "([^"]+)", *slot = (\d+)/), let slot = Int(match.2) else { return nil }
+            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: String(match.1))
+            return PopupApp(id: slot, bundle: String(match.1), name: url?.deletingPathExtension().lastPathComponent ?? String(match.1))
+        }
     }
 
     func stop() { stream?.terminationHandler = nil; stream?.terminate() }
 
     func go(to id: String) {
         focused = id // at once; OmniWM confirms it a moment later
-        Task { _ = await Self.run(["command", "switch-workspace", id]) }
+        Task { await Self.run(["command", "switch-workspace", id]) }
+    }
+
+    func go(to window: AppWindow) { Task { await Self.run(["window", "navigate", window.id]) } }
+
+    func toggle(_ popup: PopupApp) {
+        if windows.contains(where: { $0.slot == popup.id }) {
+            Task { await Self.run(["command", "scratchpad", "toggle", String(popup.id)]) }
+        } else if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: popup.bundle) {
+            NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        }
     }
 
     private func subscribe() {
-        let process = Self.process(["subscribe", "focus,active-workspace,windows-changed", "--reconnect", "--format", "ndjson"])
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: Self.tool)
+        process.arguments = ["subscribe", "focus,active-workspace,windows-changed", "--reconnect", "--format", "ndjson"]
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
         let pipe = Pipe()
         process.standardOutput = pipe
         let lines = LineReader()
@@ -48,7 +97,7 @@ struct Workspace: Identifiable, Equatable {
         process.terminationHandler = { _ in
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(5))
-                WindowManager.shared.start()
+                WindowManager.shared.connect()
             }
         }
         do { try process.run(); stream = process } catch {
@@ -85,6 +134,13 @@ struct Workspace: Identifiable, Equatable {
                 }
                 return Workspace(id: space.rawName, apps: apps)
             }
+            let list = windows.compactMap { window in
+                window.id.map {
+                    AppWindow(id: $0, app: window.app?.name ?? "", title: window.title ?? "", workspace: window.workspace?.rawName ?? "",
+                              focused: window.isFocused == true, visible: window.isVisible == true, slot: window.scratchpadIndex)
+                }
+            }
+            if list != self.windows { self.windows = list }
             if new != workspaces { workspaces = new }
             if let current = spaces.first(where: { $0.isFocused == true })?.rawName, current != focused { focused = current }
         }
@@ -97,34 +153,18 @@ struct Workspace: Identifiable, Equatable {
     private struct Payload: Decodable { var workspace: Space?; var window: Window?; var workspaces: [Space]?; var windows: [Window]? }
     private struct Space: Decodable { var rawName: String; var isFocused: Bool? }
     private struct App: Decodable { var name: String? }
-    private struct Window: Decodable { var id: String?; var app: App?; var workspace: Space?; var isScratchpad: Bool? }
+    private struct Window: Decodable { var id: String?; var app: App?; var workspace: Space?; var title: String?
+        var isScratchpad, isFocused, isVisible: Bool?; var scratchpadIndex: Int? }
 
     private nonisolated static func decode(_ data: Data) -> Payload? {
         (try? JSONDecoder().decode(Event.self, from: data))?.result?.payload
     }
 
-    private nonisolated static func process(_ arguments: [String]) -> Process {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: ["/opt/homebrew/bin/omniwmctl", "/usr/local/bin/omniwmctl"]
-            .first { FileManager.default.isExecutableFile(atPath: $0) } ?? "/opt/homebrew/bin/omniwmctl")
-        process.arguments = arguments
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        return process
-    }
+    private nonisolated static let tool = ["/opt/homebrew/bin/omniwmctl", "/usr/local/bin/omniwmctl"]
+        .first { FileManager.default.isExecutableFile(atPath: $0) } ?? "/opt/homebrew/bin/omniwmctl"
 
-    private nonisolated static func run(_ arguments: [String]) async -> Data {
-        await withCheckedContinuation { done in
-            DispatchQueue.global(qos: .userInitiated).async {
-                let process = process(arguments), pipe = Pipe()
-                process.standardOutput = pipe
-                guard (try? process.run()) != nil else { return done.resume(returning: Data()) }
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                done.resume(returning: data)
-            }
-        }
-    }
+    @discardableResult
+    private nonisolated static func run(_ arguments: [String]) async -> Data { await Shell.run(tool, arguments).output }
 }
 
 /// Cuts a stream into lines. Only used from one pipe's handler, so never by two threads.

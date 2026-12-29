@@ -8,10 +8,8 @@ import SwiftUI
 
     func start() {
         tick()
-        for name in [NSWorkspace.didWakeNotification] {
-            NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { Clock.shared.tick() }
-            }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { Clock.shared.tick() }
         }
         NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { Clock.shared.tick() }
@@ -20,6 +18,7 @@ import SwiftUI
 
     private func tick() {
         now = Date()
+        Agenda.shared.refresh()
         timer?.invalidate()
         let next = Calendar.current.nextDate(after: now, matching: DateComponents(second: 0), matchingPolicy: .nextTime)!
         let timer = Timer(fire: next, interval: 0, repeats: false) { _ in MainActor.assumeIsolated { Clock.shared.tick() } }

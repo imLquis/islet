@@ -1,40 +1,54 @@
 import SwiftUI
 
-struct VolumeWidget: View {
+struct AudioWidget: View {
+    let audio: Audio
     let vertical: Bool
 
     var body: some View {
-        let audio = Audio.shared, theme = Theme.shared
-        HStack(spacing: 6) {
+        let theme = Theme.shared, input = audio === Audio.input
+        HStack(spacing: 5) {
             Image(systemName: audio.symbol).font(.system(size: 12, weight: .medium)).frame(width: 18)
-                .foregroundStyle(audio.muted ? theme.dim : theme.text)
-            if !vertical, let volume = audio.volume {
+                .foregroundStyle(audio.muted ? (input ? theme.red : theme.dim) : theme.text)
+            if !vertical, !input, let volume = audio.volume {
                 Text("\(Int((volume * 100).rounded()))%").font(Style.font(Style.body)).foregroundStyle(theme.dim).fixedSize()
             }
         }
     }
 }
 
-struct VolumePanel: View {
+struct AudioPanel: View {
+    let audio: Audio
+
     var body: some View {
-        let audio = Audio.shared, theme = Theme.shared
+        let theme = Theme.shared, input = audio === Audio.input
         VStack(alignment: .leading, spacing: 0) {
+            if input {
+                RowButton { audio.toggleMute() } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: audio.symbol).font(.system(size: 13, weight: .medium)).frame(width: 20)
+                            .foregroundStyle(audio.muted ? theme.red : theme.text)
+                        Text(!audio.canMute ? "This mic can't be muted" : audio.muted ? "Turn mic on" : "Turn mic off")
+                    }
+                    .font(Style.font(Style.body)).foregroundStyle(audio.canMute ? theme.bright : theme.dim)
+                }
+                .disabled(!audio.canMute)
+            }
             HStack(spacing: 10) {
                 Button { audio.toggleMute() } label: {
-                    Image(systemName: audio.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text)
+                    Image(systemName: input ? "dial.medium" : audio.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(theme.text)
                         .frame(width: 20, height: Style.row).contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).disabled(input)
                 if let volume = audio.volume {
                     ThinSlider(value: volume) { audio.set(volume: $0) }.opacity(audio.muted ? 0.4 : 1)
                     Text("\(Int((volume * 100).rounded()))%").font(Style.font(Style.body)).foregroundStyle(theme.text)
                         .frame(width: 38, alignment: .trailing)
                 } else {
-                    Text("This device sets its own volume").font(Style.font(Style.small)).foregroundStyle(theme.dim)
+                    Text("This device sets its own level").font(Style.font(Style.small)).foregroundStyle(theme.dim)
                 }
             }
             .padding(.horizontal, 8).padding(.bottom, 6)
-            Text("Output").font(Style.font(Style.small)).foregroundStyle(theme.dim).padding(.horizontal, 8).frame(height: 24)
+            PanelHeading(input ? "Input" : "Output")
             ForEach(audio.devices) { device in
                 let current = device.id == audio.current
                 RowButton { audio.select(device) } label: {
@@ -53,8 +67,9 @@ struct VolumePanel: View {
 
 extension Audio {
     var symbol: String {
-        guard !muted, let volume, volume > 0 else { return muted || volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill" }
-        return volume < 0.3 ? "speaker.wave.1.fill" : volume < 0.6 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+        if self === Audio.input { return muted ? "mic.slash.fill" : "mic.fill" }
+        guard !muted, let volume else { return muted ? "speaker.slash.fill" : "speaker.wave.2.fill" }
+        return volume == 0 ? "speaker.slash.fill" : volume < 0.3 ? "speaker.wave.1.fill" : volume < 0.6 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
     }
 }
 
