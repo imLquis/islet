@@ -24,15 +24,15 @@ struct AgendaWidget: View {
     }
 }
 
-struct AgendaPanel: View {
+/// The month, and today's events
+struct DayPanel: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(Clock.shared.now.day).font(Style.font(Style.title, .bold)).foregroundStyle(Theme.shared.bright)
-                .padding(.horizontal, 8).frame(height: Style.row)
-            AgendaList(events: Agenda.shared.today, none: "No events today")
+        VStack(spacing: 0) {
+            CalendarPanel()
+            Theme.shared.raised.opacity(0.3).frame(height: 1).padding(.horizontal, 16)
+            AgendaList(events: Agenda.shared.today, limit: 8, none: "No events today").padding(8)
         }
-        .padding(8)
-        .frame(width: 320)
+        .frame(width: 290)
     }
 }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Opens one panel at a time, next to its widget, and closes it on a click elsewhere or
+/// Opens one panel at a time, next to its widget or at its place in the frame, and closes it on a click elsewhere or
 /// when another window or workspace comes to the front.
 @MainActor @Observable final class Panels {
     static let shared = Panels()
@@ -19,7 +19,7 @@ import SwiftUI
     }
 
     func toggle(_ kind: PanelKind, on bar: Bar) {
-        if open == kind, self.bar === bar { close() } else { show(kind, on: bar) }
+        if open?.shared == kind.shared, self.bar === bar { close() } else { show(kind, on: bar) }
     }
 
     func close(animated: Bool = true) {
@@ -37,7 +37,7 @@ import SwiftUI
         self.bar = bar
         open = kind
         let state = PanelState() // its own, as the panel before may still be closing
-        state.edge = bar.side
+        if bar.layout == .frame { (state.edge, state.fit) = kind.place(bar: bar.side) }
         self.state = state
         let window = ShellWindow(frame: .zero, view: PanelView(kind: kind, attached: bar.layout == .frame || bar.layout == .full, state: state) { [weak self] size in
             if self?.state === state { self?.resize(to: size) }
@@ -62,28 +62,17 @@ import SwiftUI
         case .full: // out of the bar
             frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX), screen.maxX - size.width)
             frame.origin.y = screen.maxY - Style.topBar - size.height
-        case .frame: // beside the widget, or in the corner if it would nearly touch the next edge
-            let r = AttachedShape.flare, inside = Bar.opening(bar.side, on: bar.screen), vertical = bar.side.vertical
-            let body = (vertical ? size.height : size.width) - (state.fit == .free ? 2 * r : r) // without the flares
-            let fit: AttachedShape.Fit = if vertical {
-                anchor.midY - body / 2 < inside.minY + 2 * r ? .end : anchor.midY + body / 2 > inside.maxY - 2 * r ? .start : .free
-            } else {
-                anchor.midX - body / 2 < inside.minX + 2 * r ? .start : anchor.midX + body / 2 > inside.maxX - 2 * r ? .end : .free
+        case .frame: // at the panel's own place around the frame
+            let inside = Bar.opening(bar.side, on: bar.screen)
+            frame.origin.x = switch (state.edge, state.fit) {
+            case (.left, _), (.top, .start), (.bottom, .start): inside.minX
+            case (.right, _), (.top, .end), (.bottom, .end): inside.maxX - size.width
+            case (.top, .free), (.bottom, .free): inside.midX - size.width / 2
             }
-            if fit != state.fit {
-                let resizes = fit == .free || state.fit == .free
-                state.fit = fit
-                if resizes { return } // drawn anew, which brings us back here
-            }
-            frame.origin.x = switch bar.side {
-            case .left: inside.minX
-            case .right: inside.maxX - size.width
-            case .top, .bottom: fit == .free ? anchor.midX - size.width / 2 : fit == .start ? inside.minX : inside.maxX - size.width
-            }
-            frame.origin.y = switch bar.side {
-            case .top: inside.maxY - size.height
-            case .bottom: inside.minY
-            case .left, .right: fit == .free ? anchor.midY - size.height / 2 : fit == .end ? inside.minY : inside.maxY - size.height
+            frame.origin.y = switch (state.edge, state.fit) {
+            case (.top, _), (.left, .start), (.right, .start): inside.maxY - size.height
+            case (.bottom, _), (.left, .end), (.right, .end): inside.minY
+            case (.left, .free), (.right, .free): inside.midY - size.height / 2
             }
         }
         window.setFrame(frame.integral, display: true)

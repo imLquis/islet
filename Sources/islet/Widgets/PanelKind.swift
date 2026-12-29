@@ -30,11 +30,32 @@ enum PanelKind: String, CaseIterable {
         case .power: PowerPanel()
         case .app: AppPanel()
         case .music: MusicPanel()
-        case .mic: AudioPanel(audio: .input)
-        case .volume: AudioPanel(audio: .output)
+        case .mic, .volume: SoundPanel()
         case .battery: BatteryPanel()
-        case .agenda: AgendaPanel()
-        case .clock: CalendarPanel()
+        case .agenda, .clock: DayPanel()
+        }
+    }
+
+    /// Two widgets can open the same panel; this is the one it counts as
+    var shared: PanelKind {
+        switch self {
+        case .mic: .volume
+        case .agenda: .clock
+        default: self
+        }
+    }
+
+    /// Frame: where the panel slides out. Some go with the bar, the others always stay where
+    /// they are.
+    func place(bar: Side) -> (edge: Side, fit: AttachedShape.Fit) {
+        switch self {
+        case .app: (bar, .start)
+        case .dashboard: (bar, .free)
+        case .agenda, .clock: (bar, .end)
+        case .mic, .volume: (.left, .free)
+        case .power: (.bottom, .start)
+        case .music: (.bottom, .free)
+        case .controls, .battery: (.bottom, .end)
         }
     }
 
@@ -72,7 +93,7 @@ struct PanelButton: View {
 
     var body: some View {
         if kind.available {
-            let open = Panels.shared.open == kind && Panels.shared.bar === bar
+            let open = Panels.shared.open?.shared == kind.shared && Panels.shared.bar === bar
             kind.widget(vertical: vertical)
                 .padding(vertical ? .vertical : .horizontal, vertical ? 7 : 10)
                 .frame(width: vertical ? 28 : nil, height: vertical ? nil : onSurface ? Style.chip : Style.islandHeight)

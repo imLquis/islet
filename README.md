@@ -15,7 +15,8 @@ happens, and about 30 MB of memory.
 - `frame`: a slim bar on any side and a thin border around the screen
 
 **In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic, volume, battery,
-next event, clock. Click one for its panel. There are also a dashboard, a control center, a
+next event, clock. Click one for its panel. In `frame`, each panel slides out at its own
+place around the screen. There are also a dashboard, a control center, a
 power menu, and a display for volume and brightness changes.
 
 A right click is a shortcut: pause the music, mute the mic or the volume, switch Low Power

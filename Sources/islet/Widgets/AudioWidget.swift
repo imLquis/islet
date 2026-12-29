@@ -16,7 +16,19 @@ struct AudioWidget: View {
     }
 }
 
-struct AudioPanel: View {
+/// Sound out and in
+struct SoundPanel: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            AudioPanel(audio: .output)
+            Theme.shared.raised.opacity(0.3).frame(height: 1).padding(.horizontal, 16)
+            AudioPanel(audio: .input)
+        }
+        .frame(width: 270)
+    }
+}
+
+private struct AudioPanel: View {
     let audio: Audio
 
     var body: some View {
