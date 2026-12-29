@@ -1,7 +1,7 @@
 # islet
 
 A small, native shell for macOS in Swift: a bar and panels, with layouts you can switch.
-Its colours follow your wallpaper. Made for the window manager
+Its colours come from a file you or a script can write. Made for the window manager
 [OmniWM](https://omniwm.app), which it needs for workspaces and windows.
 
 It is told about changes instead of asking for them, so it uses next to no CPU when nothing
@@ -46,7 +46,6 @@ Needs macOS 15 or later, OmniWM with `ipcEnabled = true`, and the Xcode command 
 with Swift 6.
 
 ```bash
-brew install jq
 brew install --cask font-sketchybar-app-font font-blex-mono-nerd-font
 ```
 
@@ -66,7 +65,6 @@ islet login on
 islet layout next         # or: islands, capsule, full, frame
 islet position top        # frame: or left, bottom, right; add "all" for all monitors
 islet toggle dashboard    # or: controls, power, app, music, volume, battery, clock, notices
-islet colors              # make the colours from the wallpaper anew
 islet quit
 ```
 
@@ -126,16 +124,29 @@ Undo it with `sudo rm /etc/sudoers.d/islet-lowpower`.
 
 ## Colours
 
-`Resources/palette/sync.sh` makes them when the wallpaper or light/dark mode changes, and
-passes them on where these are set up:
+islet reads them from `~/.config/islet/colors.json`, and has its own while there is no such file.
+Edits apply at once, so a script can write them, for example to match your wallpaper:
 
-- **Window border:** [JankyBorders](https://github.com/FelixKratz/JankyBorders), which islet
-  starts itself (`brew install FelixKratz/formulae/borders`)
-- **Rex:** as a theme, with its Remote Control on
-- **Obsidian:** as the CSS snippet `wallpaper-colors`, for the AnuPpuccin theme
-- **Zen:** as `chrome/zen-wallpaper.css`, in profiles whose `userChrome.css` uses `--canvas-*`
+```json
+{
+  "surface": "#181616",
+  "raised": "#756c6c",
+  "dim": "#a9a2a2",
+  "text": "#cecaca",
+  "bright": "#e7e4e4",
+  "border": "#cecaca26",
+  "red": "#dc93ab",
+  "yellow": "#c1d274"
+}
+```
 
-`~/.cache/islet/sync.log` says what went wrong the last time.
+- `surface` is behind everything, `raised` is for what lies on it.
+- `dim`, `text` and `bright` are for text and icons, from quiet to loud.
+- Two more digits at the end are the opacity, as in `border`.
+
+In every layout but `islands`, islet shows `surface` and `raised` a little darker and greyer.
+
+## Good to know
 
 Brightness works for the built-in screen and Apple displays; macOS has no way to dim others.
 

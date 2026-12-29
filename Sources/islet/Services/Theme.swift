@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Colours from the wallpaper, made by Resources/palette/sync.sh
+/// ~/.config/islet/colors.json: "#rrggbb" or "#rrggbbaa" for each of these names. Edits apply
+/// at once. Without the file, or for names it leaves out, these are the colours.
 @MainActor @Observable final class Theme {
     static let shared = Theme()
     private(set) var surface = Color(hex: 0x181616)
@@ -12,43 +13,12 @@ import SwiftUI
     private(set) var red = Color(hex: 0xDC93AB)
     private(set) var yellow = Color(hex: 0xC1D274)
 
-    static let file = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".cache/islet/wallpaper_colors.sh")
-    @ObservationIgnored private var watchers: [FileWatcher] = []
+    static let file = Settings.file.deletingLastPathComponent().appendingPathComponent("colors.json")
+    @ObservationIgnored private var watcher: FileWatcher?
 
     func start() {
-        try? FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
         load()
-        let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
-        watchers = [FileWatcher(Self.file) { [weak self] in self?.load() }]
-        // macOS writes the first one when the wallpaper changes, WallpaperMachine the second
-        for file in ["com.apple.wallpaper/Store/Index.plist", "WallpaperMachine/status.json"] {
-            watchers.append(FileWatcher(support.appendingPathComponent(file)) { [weak self] in self?.sync() })
-        }
-        DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sync() }
-        }
-        sync()
-    }
-
-    @ObservationIgnored private var pending: Task<Void, Never>?
-
-    /// Makes new colours if the wallpaper or light/dark changed; load() picks them up
-    func sync(force: Bool = false) {
-        pending?.cancel()
-        pending = Task {
-            try? await Task.sleep(for: .milliseconds(500)) // several changes come at once
-            guard !Task.isCancelled, let script = Bundle.main.url(forResource: "sync", withExtension: "sh", subdirectory: "palette") else { return }
-            let picture = NSScreen.screens.first.flatMap { NSWorkspace.shared.desktopImageURL(for: $0)?.path } ?? ""
-            let edge = Settings.shared.config.layout == .frame ? "left" : "top"
-            await Shell.run("/bin/bash", [script.path, picture, edge] + (force ? ["force"] : []))
-        }
-    }
-
-    func layoutChanged() {
-        load()
-        sync() // measures the part of the wallpaper behind the bar
+        watcher = FileWatcher(Self.file) { [weak self] in self?.load() }
     }
 
     private static func toned(_ hex: UInt32, saturation: Double, brightness: Double) -> UInt32 {
@@ -56,25 +26,33 @@ import SwiftUI
         return v.map { UInt32(((top - (top - $0) * saturation) * brightness).rounded()) }.reduce(hex >> 24) { $0 << 8 | $1 }
     }
 
-    private func load() {
-        guard let file = try? String(contentsOf: Self.file, encoding: .utf8) else { return }
-        var values: [String: UInt32] = [:]
-        for line in file.split(separator: "\n") where line.hasPrefix("export ") {
-            let pair = line.dropFirst(7).split(separator: "=", maxSplits: 1)
-            if pair.count == 2, pair[1].hasPrefix("0x") { values[String(pair[0])] = UInt32(pair[1].dropFirst(2), radix: 16) }
-        }
-        func set(_ key: String, _ path: ReferenceWritableKeyPath<Theme, Color>) {
-            if let v = values[key] { self[keyPath: path] = Color(hex: v & 0xFFFFFF, alpha: Double(v >> 24) / 255) }
+    /// Also when the layout changes: it decides how strong the tint is
+    func load() {
+        guard let data = try? Data(contentsOf: Self.file),
+              let file = try? JSONDecoder().decode([String: String].self, from: data) else { return }
+        var values = file.compactMapValues { text -> UInt32? in
+            guard text.hasPrefix("#"), let hex = UInt32(text.dropFirst(), radix: 16) else { return nil }
+            switch text.count {
+            case 7: return 0xFF00_0000 | hex
+            case 9: return hex << 24 | hex >> 8 // rrggbbaa to aarrggbb
+            default: return nil
+            }
         }
         // The others are one big surface: a strong tint that suits small islands is too much there
         if Settings.shared.config.layout != .islands {
-            for (key, saturation, brightness) in [("GREY_1", 0.5, 0.75), ("GREY_2", 0.55, 0.8)] {
+            for (key, saturation, brightness) in [("surface", 0.5, 0.75), ("raised", 0.55, 0.8)] {
                 values[key] = values[key].map { Self.toned($0, saturation: saturation, brightness: brightness) }
             }
         }
-        set("GREY_1", \.surface); set("GREY_2", \.raised); set("GREY_3", \.dim); set("GREY_4", \.text)
-        set("WHITE", \.bright); set("BAR_BORDER_COLOR", \.border); set("ACC_RED", \.red); set("ACC_YELLOW", \.yellow)
+        for (key, path) in Self.colors {
+            if let v = values[key] { self[keyPath: path] = Color(hex: v & 0xFFFFFF, alpha: Double(v >> 24) / 255) }
+        }
     }
+
+    private static let colors: [String: ReferenceWritableKeyPath<Theme, Color>] = [
+        "surface": \.surface, "raised": \.raised, "dim": \.dim, "text": \.text, "bright": \.bright,
+        "border": \.border, "red": \.red, "yellow": \.yellow,
+    ]
 }
 
 extension Color {

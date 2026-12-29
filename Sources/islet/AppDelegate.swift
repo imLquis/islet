@@ -37,7 +37,7 @@ let channel = Notification.Name("islet.command")
         let old = bars
         bars = NSScreen.screens.map { Bar(screen: $0, layout: layout) } // new ones first: no flash
         old.forEach { $0.remove() }
-        if !old.isEmpty { Theme.shared.layoutChanged() }
+        if !old.isEmpty { Theme.shared.load() }
         // The control center switches layouts: open it again in the new one, once that is laid out
         if let open, let bar = bars.first(where: { $0.screen == screen }) {
             Task {
@@ -58,7 +58,6 @@ let channel = Notification.Name("islet.command")
         case "toggle":
             if let kind = PanelKind(rawValue: words[1]), let bar = bars.first { Panels.shared.toggle(kind, on: bar) }
         case "snapshot": snapshot(words[1])
-        case "colors": Theme.shared.sync(force: true)
         case "quit": NSApp.terminate(nil)
         default: break
         }
