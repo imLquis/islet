@@ -14,11 +14,11 @@ happens, and about 30 MB of memory.
 - `full`: a flat bar from edge to edge, which panels grow out of
 - `frame`: a slim bar on any side and a thin border around the screen
 
-**In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic, volume, battery,
-next event, clock, notifications. Rest the mouse on one and its panel opens right there; move to the next one and it glides over.
-It closes when the mouse leaves. Click to keep it open, and click again to close it.
-There are also a dashboard, a control center, a power menu, and a display for volume and
-brightness changes.
+**In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic and volume,
+battery, clock with the next event, notifications. Rest the mouse on one and its panel opens
+right there; move to the next one and it glides over. It closes when the mouse leaves. Click to
+keep it open, and click again to close it. There are also a dashboard, a control center, a
+power menu, and a display for volume and brightness changes.
 
 In `frame`, rest the mouse on the middle of the bottom edge to open the music, of the left
 edge for the sound, or of the right edge for the notifications. They open where the mouse is
@@ -63,7 +63,7 @@ alias islet=~/islet/build/Islet.app/Contents/MacOS/islet
 islet login on
 islet layout next         # or: islands, capsule, full, frame
 islet position top        # frame: or left, bottom, right; add "all" for all monitors
-islet toggle dashboard    # or: controls, power, app, music, mic, volume, battery, agenda, clock
+islet toggle dashboard    # or: controls, power, app, music, volume, battery, clock, notices
 islet colors              # make the colours from the wallpaper anew
 islet quit
 ```

@@ -29,14 +29,14 @@ import SwiftUI
         waiting?.cancel()
         let came = leaving != nil // with the mouse
         stay()
-        if open?.shared != kind.shared || self.bar !== bar { show(kind, on: bar) } else if !came { close() }
+        if open != kind || self.bar !== bar { show(kind, on: bar) } else if !came { close() }
     }
 
     /// The mouse came to a widget, or left it. Resting there for a moment opens its panel; just
     /// passing over it does not.
     func hover(_ kind: PanelKind, on bar: Bar, _ inside: Bool) {
         waiting?.cancel()
-        guard inside, kind.available, open?.shared != kind.shared || self.bar !== bar else { return }
+        guard inside, kind.available, open != kind || self.bar !== bar else { return }
         waiting = Task {
             try? await Task.sleep(for: .milliseconds(open == nil ? 150 : 80))
             guard !Task.isCancelled, NSEvent.pressedMouseButtons == 0, !bar.covered else { return }
@@ -93,13 +93,13 @@ import SwiftUI
         guard kind.available, bar.anchor(kind) != nil else { return }
         if open != nil, self.bar === bar, edge == nil, !state.pushed { // from widget to widget
             open = kind
-            return withAnimation(Style.glide) { state.kind = kind.shared }
+            return withAnimation(Style.glide) { state.kind = kind }
         }
         close()
         self.bar = bar
         open = kind
         let state = PanelState() // its own, as the panel before may still be closing
-        state.kind = kind.shared
+        state.kind = kind
         state.edge = edge ?? bar.side
         state.pushed = edge != nil
         state.attached = bar.layout == .frame || bar.layout == .full

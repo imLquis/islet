@@ -1,18 +1,30 @@
 import SwiftUI
 
-struct AudioWidget: View {
-    let audio: Audio
+/// Mic and volume. A right click mutes the one under the mouse.
+struct SoundWidget: View {
     let vertical: Bool
 
     var body: some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            part(.input)
+            part(.output)
+        }
+        .padding(vertical ? .vertical : .horizontal, -5) // only the space between them counts
+    }
+
+    private func part(_ audio: Audio) -> some View {
         let theme = Theme.shared, input = audio === Audio.input
-        HStack(spacing: 5) {
+        return HStack(spacing: 5) {
             Image(systemName: audio.symbol).font(.system(size: 12, weight: .medium)).frame(width: 18)
                 .foregroundStyle(audio.muted ? (input ? theme.red : theme.dim) : theme.text)
             if !vertical, !input, let volume = audio.volume {
                 Text("\(Int((volume * 100).rounded()))%").font(Style.font(Style.body)).foregroundStyle(theme.dim).fixedSize()
             }
         }
+        .padding(vertical ? .vertical : .horizontal, 5)
+        .frame(width: vertical ? 28 : nil, height: vertical ? nil : Style.chip)
+        .overlay(RightClick { Panels.shared.close(); audio.toggleMute() })
     }
 }
 

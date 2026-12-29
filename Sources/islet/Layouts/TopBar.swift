@@ -17,7 +17,7 @@ struct TopBar: View {
             line
             PanelButton(kind: .app, bar: bar, vertical: false)
             Spacer(minLength: 0)
-            ForEach([PanelKind.music, .mic, .volume, .battery, .agenda, .clock, .notices, .controls, .power], id: \.self) {
+            ForEach([PanelKind.music, .volume, .battery, .clock, .notices, .controls, .power], id: \.self) {
                 PanelButton(kind: $0, bar: bar, vertical: false)
             }
         }

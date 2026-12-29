@@ -1,36 +1,12 @@
 import SwiftUI
 
-struct AgendaWidget: View {
-    let vertical: Bool
-    var body: some View {
-        let agenda = Agenda.shared, theme = Theme.shared, event = agenda.current
-        let soon = event.map { $0.start.timeIntervalSince(Clock.shared.now) <= 600 } ?? false
-        if vertical {
-            Image(systemName: "calendar").font(.system(size: 13, weight: .medium)).foregroundStyle(soon ? theme.bright : theme.text)
-                .overlay(alignment: .topTrailing) {
-                    if let event { Circle().fill(event.color).frame(width: 6, height: 6).offset(x: 3, y: -2) }
-                }
-                .frame(height: 16)
-        } else {
-            HStack(spacing: 7) {
-                Circle().fill(event?.color ?? theme.raised).frame(width: 6, height: 6)
-                Text(agenda.denied ? "Calendar access is off" : event?.title ?? "No events")
-                    .foregroundStyle(event == nil ? theme.dim : soon ? theme.bright : theme.text)
-                    .lineLimit(1).frame(maxWidth: 180).fixedSize()
-                if let event { Text(agenda.when(event)).foregroundStyle(soon ? theme.text : theme.dim).fixedSize() }
-            }
-            .font(Style.font(Style.body))
-        }
-    }
-}
-
-/// The month, and today's events
+/// Today's events, and the month
 struct DayPanel: View {
     var body: some View {
         VStack(spacing: 0) {
-            CalendarPanel()
-            Theme.shared.raised.opacity(0.3).frame(height: 1).padding(.horizontal, 16)
             AgendaList(events: Agenda.shared.today, limit: 8, none: "No events today").padding(8)
+            Theme.shared.raised.opacity(0.3).frame(height: 1).padding(.horizontal, 16)
+            CalendarPanel()
         }
         .frame(width: 290)
     }

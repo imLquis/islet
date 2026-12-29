@@ -1,22 +1,40 @@
 import SwiftUI
 
+/// The time, with the event that is on or comes next
 struct ClockWidget: View {
     let vertical: Bool
 
     var body: some View {
-        let now = Clock.shared.now
+        let now = Clock.shared.now, theme = Theme.shared, agenda = Agenda.shared, event = agenda.current
+        let soon = event.map { $0.start.timeIntervalSince(now) <= 600 } ?? false
         Group {
             if vertical {
-                VStack(spacing: 1) {
-                    Text(now, format: .verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))", timeZone: .current, calendar: .current))
-                    Text(now, format: .verbatim("\(minute: .twoDigits)", timeZone: .current, calendar: .current)).foregroundStyle(Theme.shared.dim)
+                VStack(spacing: 6) {
+                    Image(systemName: "calendar").font(.system(size: 13, weight: .medium)).foregroundStyle(soon ? theme.bright : theme.text)
+                        .overlay(alignment: .topTrailing) {
+                            if let event { Circle().fill(event.color).frame(width: 6, height: 6).offset(x: 3, y: -2) }
+                        }
+                    VStack(spacing: 1) {
+                        Text(now, format: .verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))", timeZone: .current, calendar: .current))
+                        Text(now, format: .verbatim("\(minute: .twoDigits)", timeZone: .current, calendar: .current)).foregroundStyle(theme.dim)
+                    }
+                    .font(Style.font(Style.title, .semibold))
                 }
-                .font(Style.font(Style.title, .semibold))
             } else {
-                Text(Self.long.string(from: now)).font(Style.font(Style.body, .semibold))
+                HStack(spacing: 14) {
+                    if let event {
+                        HStack(spacing: 7) {
+                            Circle().fill(event.color).frame(width: 6, height: 6)
+                            Text(event.title).foregroundStyle(soon ? theme.bright : theme.text).lineLimit(1).frame(maxWidth: 180).fixedSize()
+                            Text(agenda.when(event)).foregroundStyle(soon ? theme.text : theme.dim)
+                        }
+                        .font(Style.font(Style.body))
+                    }
+                    Text(Self.long.string(from: now)).font(Style.font(Style.body, .semibold))
+                }
             }
         }
-        .foregroundStyle(Theme.shared.bright)
+        .foregroundStyle(theme.bright)
         .monospacedDigit()
         .fixedSize()
     }

@@ -11,9 +11,8 @@ struct IslandsBar: View {
             Island(.app, bar: bar)
             Spacer(minLength: 0)
             Island(.music, bar: bar)
-            Island(.mic, .volume, bar: bar)
+            Island(.volume, bar: bar)
             Island(.battery, bar: bar)
-            Island(.agenda, bar: bar)
             Island(.clock, bar: bar)
             Island(.notices, .controls, .power, bar: bar)
         }

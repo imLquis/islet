@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A widget that opens a panel. Layouts place the widget; the panel is the same everywhere.
 enum PanelKind: String, CaseIterable {
-    case dashboard, app, music, mic, volume, battery, agenda, clock, notices, controls, power
+    case dashboard, app, music, volume, battery, clock, notices, controls, power
 
     @MainActor @ViewBuilder func widget(vertical: Bool) -> some View {
         switch self {
@@ -11,10 +11,8 @@ enum PanelKind: String, CaseIterable {
         case .power: icon("power")
         case .app: AppWidget(vertical: vertical)
         case .music: MusicWidget(vertical: vertical)
-        case .mic: AudioWidget(audio: .input, vertical: vertical)
-        case .volume: AudioWidget(audio: .output, vertical: vertical)
+        case .volume: SoundWidget(vertical: vertical)
         case .battery: BatteryWidget(vertical: vertical)
-        case .agenda: AgendaWidget(vertical: vertical)
         case .clock: ClockWidget(vertical: vertical)
         case .notices: NoticesWidget()
         }
@@ -31,19 +29,10 @@ enum PanelKind: String, CaseIterable {
         case .power: PowerPanel()
         case .app: AppPanel()
         case .music: MusicPanel()
-        case .mic, .volume: SoundPanel()
+        case .volume: SoundPanel()
         case .battery: BatteryPanel()
-        case .agenda, .clock: DayPanel()
+        case .clock: DayPanel()
         case .notices: NoticesPanel()
-        }
-    }
-
-    /// Two widgets can open the same panel; this is the one it counts as
-    var shared: PanelKind {
-        switch self {
-        case .mic: .volume
-        case .agenda: .clock
-        default: self
         }
     }
 
@@ -59,14 +48,11 @@ enum PanelKind: String, CaseIterable {
 
     @MainActor func rightClick() {
         switch self {
-        case .dashboard, .controls, .app: break
+        case .dashboard, .controls, .app, .volume: break // the volume has its own
         case .power: PowerAction.lock.run()
         case .music: Music.shared.toggle()
-        case .mic: Audio.input.toggleMute()
-        case .volume: Audio.output.toggleMute()
         case .battery: Battery.shared.set(lowPower: !Battery.shared.lowPower)
-        case .agenda: Agenda.shared.open(Agenda.shared.current)
-        case .clock: Agenda.shared.open(nil)
+        case .clock: Agenda.shared.open(Agenda.shared.current)
         case .notices: Notices.shared.clear()
         }
     }
@@ -82,7 +68,7 @@ struct PanelButton: View {
 
     var body: some View {
         if kind.available {
-            let open = Panels.shared.open?.shared == kind.shared && Panels.shared.bar === bar
+            let open = Panels.shared.open == kind && Panels.shared.bar === bar
             kind.widget(vertical: vertical)
                 .padding(vertical ? .vertical : .horizontal, vertical ? 7 : 10)
                 .frame(width: vertical ? 28 : nil, height: vertical ? nil : onSurface ? Style.chip : Style.islandHeight)
@@ -94,7 +80,7 @@ struct PanelButton: View {
                 .contentShape(.rect)
                 .modifier(Anchor(kinds: onSurface ? [kind] : [], bar: bar))
                 .onTapGesture { Panels.shared.toggle(kind, on: bar) }
-                .overlay(RightClick { Panels.shared.close(); kind.rightClick() })
+                .overlay { if kind != .volume { RightClick { Panels.shared.close(); kind.rightClick() } } }
                 .onHover { hovering = $0; Panels.shared.hover(kind, on: bar, $0) } // outside the overlay, which would hide the mouse from it
         }
     }
@@ -110,7 +96,7 @@ struct Anchor: ViewModifier {
 }
 
 /// SwiftUI has no right-click gesture. Lets every other event through.
-private struct RightClick: NSViewRepresentable {
+struct RightClick: NSViewRepresentable {
     let action: () -> Void
     final class Catcher: NSView {
         var action: () -> Void = {}

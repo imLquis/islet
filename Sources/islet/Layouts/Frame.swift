@@ -6,7 +6,6 @@ struct FrameBar: View {
     var body: some View {
         let vertical = bar.side.vertical
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 2))
-        let widgets: [PanelKind] = vertical ? [.music, .agenda, .mic, .volume, .battery, .clock, .notices] : [.music, .mic, .volume, .battery, .agenda, .clock, .notices]
         layout {
             PanelButton(kind: .dashboard, bar: bar, vertical: vertical)
             line(vertical)
@@ -18,7 +17,7 @@ struct FrameBar: View {
             line(vertical)
             PanelButton(kind: .app, bar: bar, vertical: vertical)
             Spacer(minLength: 0)
-            ForEach(widgets, id: \.self) { PanelButton(kind: $0, bar: bar, vertical: vertical) }
+            ForEach([PanelKind.music, .volume, .battery, .clock, .notices], id: \.self) { PanelButton(kind: $0, bar: bar, vertical: vertical) }
             if vertical { line(vertical) }
             PanelButton(kind: .controls, bar: bar, vertical: vertical)
             PanelButton(kind: .power, bar: bar, vertical: vertical)
