@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor final class Bar {
     let screen: NSScreen
     let layout: LayoutKind
+    let side: Side // Frame only; the others are along the top
     var anchors: [PanelKind: CGRect] = [:] // in the bar window, from its top left
     private(set) var windows: [NSWindow] = []
     private var main: NSWindow? // the one with the widgets
@@ -11,6 +12,7 @@ import SwiftUI
     init(screen: NSScreen, layout: LayoutKind) {
         self.screen = screen
         self.layout = layout
+        side = layout == .frame ? Settings.shared.side(of: screen) : .top
         let f = screen.frame
         switch layout {
         case .islands:
@@ -21,30 +23,70 @@ import SwiftUI
         case .frame:
             // The border is made of four windows, not one as big as the screen: less memory,
             // and nothing in the way of clicks. Together they show one drawing.
-            let r = Style.radius, left = Style.barWidth + r, edge = Style.border + r
+            let r = Style.radius, inset = Self.insets(side, on: screen)
+            let left = inset.left + r, right = inset.right + r, top = inset.top + r, bottom = inset.bottom + r
             for piece in [
                 CGRect(x: 0, y: 0, width: left, height: f.height),
-                CGRect(x: left, y: 0, width: f.width - left - edge, height: edge),
-                CGRect(x: left, y: f.height - edge, width: f.width - left - edge, height: edge),
-                CGRect(x: f.width - edge, y: 0, width: edge, height: f.height),
+                CGRect(x: left, y: 0, width: f.width - left - right, height: top),
+                CGRect(x: left, y: f.height - bottom, width: f.width - left - right, height: bottom),
+                CGRect(x: f.width - right, y: 0, width: right, height: f.height),
             ] {
                 let window = add(NSRect(x: f.minX + piece.minX, y: f.maxY - piece.maxY, width: piece.width, height: piece.height),
-                                 FramePiece(piece: piece, screen: f.size))
+                                 FramePiece(piece: piece, screen: f.size, inset: inset))
                 window.ignoresMouseEvents = true
             }
-            main = add(NSRect(x: f.minX, y: f.minY, width: Style.barWidth, height: f.height), FrameBar(bar: self))
+            let place = switch side {
+            case .left: NSRect(x: f.minX, y: f.minY, width: inset.left, height: f.height)
+            case .right: NSRect(x: f.maxX - inset.right, y: f.minY, width: inset.right, height: f.height)
+            case .top: NSRect(x: f.minX, y: f.maxY - inset.top, width: f.width, height: inset.top)
+            case .bottom: NSRect(x: f.minX, y: f.minY, width: f.width, height: inset.bottom)
+            }
+            main = add(place, FrameBar(bar: self))
         }
     }
 
-    static func gaps(_ layout: LayoutKind) -> Gaps {
+    /// Frame: how thick it is on each edge. Along the top it is at least as high as the notch.
+    static func insets(_ side: Side, on screen: NSScreen?) -> NSEdgeInsets {
+        var inset = NSEdgeInsets(top: Style.border, left: Style.border, bottom: Style.border, right: Style.border)
+        switch side {
+        case .left: inset.left = Style.barWidth
+        case .right: inset.right = Style.barWidth
+        case .top: inset.top = max(Style.topBar, screen?.safeAreaInsets.top ?? 0)
+        case .bottom: inset.bottom = Style.topBar
+        }
+        return inset
+    }
+
+    /// Frame: the opening for the windows, on the screen
+    static func opening(_ side: Side, on screen: NSScreen) -> NSRect {
+        let f = screen.frame, inset = insets(side, on: screen)
+        return NSRect(x: f.minX + inset.left, y: f.minY + inset.bottom,
+                      width: f.width - inset.left - inset.right, height: f.height - inset.top - inset.bottom)
+    }
+
+    static func applyGaps() {
+        let settings = Settings.shared, layout = settings.config.layout
+        let all = gaps(layout, settings.config.position)
+        var own: [Gaps.Override] = []
+        if layout == .frame {
+            let screens = NSScreen.screens
+            own = screens.map { .init(uuid: $0.uuid, name: $0.localizedName, gaps: gaps(layout, settings.side(of: $0), on: $0)) }
+            let connected = Set(screens.map(\.uuid)) // the others keep theirs for when they are back
+            own += settings.monitors.filter { !connected.contains($0.key) }.sorted { $0.key < $1.key }
+                .map { .init(uuid: $0.key, name: $0.value.name, gaps: gaps(layout, $0.value.side)) }
+        }
+        all.apply(overrides: own.filter { $0.gaps != all && !$0.uuid.isEmpty })
+    }
+
+    static func gaps(_ layout: LayoutKind, _ side: Side = .top, on screen: NSScreen? = nil) -> Gaps {
         let gap = Int(Style.gap)
         switch layout {
         case .islands: return Gaps(top: 48, bottom: gap, left: gap, right: gap)
         case .full: return Gaps(top: Int(Style.topBar) + gap, bottom: gap, left: gap, right: gap)
         case .capsule: return Gaps(top: Int(Style.border + Style.topBar) + 12, bottom: gap, left: gap, right: gap)
         case .frame:
-            let edge = Int(Style.border) + 10
-            return Gaps(top: edge, bottom: edge, left: Int(Style.barWidth) + 10, right: edge)
+            let inset = insets(side, on: screen)
+            return Gaps(top: Int(inset.top) + 10, bottom: Int(inset.bottom) + 10, left: Int(inset.left) + 10, right: Int(inset.right) + 10)
         }
     }
 

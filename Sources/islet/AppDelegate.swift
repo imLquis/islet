@@ -29,14 +29,15 @@ let channel = Notification.Name("islet.command")
 
     private func rebuild(force: Bool = false) {
         let layout = Settings.shared.config.layout
-        guard force || bars.first?.layout != layout else { return }
+        let sides = NSScreen.screens.map { layout == .frame ? Settings.shared.side(of: $0) : .top }
+        if Settings.shared.config.manageGaps { Bar.applyGaps() } // may differ though no bar moves
+        guard force || bars.first?.layout != layout || bars.map(\.side) != sides else { return }
         let open = Panels.shared.open, screen = Panels.shared.bar?.screen
         Panels.shared.close(animated: false)
         let old = bars
         bars = NSScreen.screens.map { Bar(screen: $0, layout: layout) } // new ones first: no flash
         old.forEach { $0.remove() }
         if !old.isEmpty { Theme.shared.layoutChanged() }
-        if Settings.shared.config.manageGaps { Bar.gaps(layout).apply() }
         // The control center switches layouts: open it again in the new one, once that is laid out
         if let open, let bar = bars.first(where: { $0.screen == screen }) {
             Task {
@@ -51,6 +52,9 @@ let channel = Notification.Name("islet.command")
         case "layout":
             let all = LayoutKind.allCases, now = all.firstIndex(of: Settings.shared.config.layout)!
             Settings.shared.set(layout: LayoutKind(rawValue: words[1]) ?? all[(now + 1) % all.count])
+        case "position": // of the monitor with the mouse
+            let mouse = NSEvent.mouseLocation, here = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.screens.first
+            if let side = Side(rawValue: words[1]) { Settings.shared.set(side: side, on: words.last == "all" ? nil : here) }
         case "toggle":
             if let kind = PanelKind(rawValue: words[1]), let bar = bars.first { Panels.shared.toggle(kind, on: bar) }
         case "snapshot": snapshot(words[1])

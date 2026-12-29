@@ -12,7 +12,7 @@ happens, and about 30 MB of memory.
 - `islands`: separate floating islands along the top
 - `capsule`: one floating, round bar along the top
 - `full`: a flat bar from edge to edge, which panels grow out of
-- `frame`: a slim bar on the left and a thin border around the screen
+- `frame`: a slim bar on any side and a thin border around the screen
 
 **In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic, volume, battery,
 next event, clock. Click one for its panel. There are also a dashboard, a control center, a
@@ -45,6 +45,7 @@ its place. To start islet at login, and for the other commands:
 alias islet=~/islet/build/Islet.app/Contents/MacOS/islet
 islet login on
 islet layout next         # or: islands, capsule, full, frame
+islet position top        # frame: or left, bottom, right; add "all" for all monitors
 islet toggle dashboard    # or: controls, power, app, music, mic, volume, battery, agenda, clock
 islet colors              # make the colours from the wallpaper anew
 islet quit
@@ -71,6 +72,7 @@ from build to build. Without one, it asks again after each build.
 ```json
 {
   "layout": "islands",
+  "position": "left",
   "font": "BlexMono Nerd Font Mono",
   "manageGaps": true,
   "switches": [
@@ -79,8 +81,12 @@ from build to build. Without one, it asks again after each build.
 }
 ```
 
+- `position` is where the bar of `frame` is on monitors without a side of their own. `islet
+  position` and the control center set the side of one monitor, which is kept out of this file.
 - `manageGaps` lets each layout set OmniWM's outer gaps. For that, mark the four lines in
   `~/.config/omniwm/settings.luau` like this: `top = 48, -- islet`
+  For a different side per monitor, also add this line after `gaps`:
+  `monitorGapOverrides = {}, -- islet` (islet writes monitor names and ids into it)
 - `switches` are your own switches for the control center. Each is on while its `process` runs,
   and its `command` turns it over. `symbol` is an SF Symbols name.
 

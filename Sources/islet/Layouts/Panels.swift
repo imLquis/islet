@@ -37,7 +37,7 @@ import SwiftUI
         self.bar = bar
         open = kind
         let state = PanelState() // its own, as the panel before may still be closing
-        if bar.layout == .full { state.place = .below }
+        state.edge = bar.side
         self.state = state
         let window = ShellWindow(frame: .zero, view: PanelView(kind: kind, attached: bar.layout == .frame || bar.layout == .full, state: state) { [weak self] size in
             if self?.state === state { self?.resize(to: size) }
@@ -62,17 +62,28 @@ import SwiftUI
         case .full: // out of the bar
             frame.origin.x = min(max(anchor.midX - size.width / 2, screen.minX), screen.maxX - size.width)
             frame.origin.y = screen.maxY - Style.topBar - size.height
-        case .frame: // beside the widget, or on the border if it would nearly touch that
-            let r = AttachedShape.flare, inside = screen.insetBy(dx: 0, dy: Style.border)
-            let body = size.height - (state.place == .free ? 2 * r : r) // without the flares
-            let fit: AttachedShape.Place = anchor.midY - body / 2 < inside.minY + 2 * r ? .onBottom
-                : anchor.midY + body / 2 > inside.maxY - 2 * r ? .onTop : .free
-            if fit != state.place { state.place = fit; return } // drawn anew, which brings us back here
-            frame.origin.x = screen.minX + Style.barWidth
-            frame.origin.y = switch state.place {
-            case .free, .below, .above: anchor.midY - size.height / 2
-            case .onTop: inside.maxY - size.height
-            case .onBottom: inside.minY
+        case .frame: // beside the widget, or in the corner if it would nearly touch the next edge
+            let r = AttachedShape.flare, inside = Bar.opening(bar.side, on: bar.screen), vertical = bar.side.vertical
+            let body = (vertical ? size.height : size.width) - (state.fit == .free ? 2 * r : r) // without the flares
+            let fit: AttachedShape.Fit = if vertical {
+                anchor.midY - body / 2 < inside.minY + 2 * r ? .end : anchor.midY + body / 2 > inside.maxY - 2 * r ? .start : .free
+            } else {
+                anchor.midX - body / 2 < inside.minX + 2 * r ? .start : anchor.midX + body / 2 > inside.maxX - 2 * r ? .end : .free
+            }
+            if fit != state.fit {
+                let resizes = fit == .free || state.fit == .free
+                state.fit = fit
+                if resizes { return } // drawn anew, which brings us back here
+            }
+            frame.origin.x = switch bar.side {
+            case .left: inside.minX
+            case .right: inside.maxX - size.width
+            case .top, .bottom: fit == .free ? anchor.midX - size.width / 2 : fit == .start ? inside.minX : inside.maxX - size.width
+            }
+            frame.origin.y = switch bar.side {
+            case .top: inside.maxY - size.height
+            case .bottom: inside.minY
+            case .left, .right: fit == .free ? anchor.midY - size.height / 2 : fit == .end ? inside.minY : inside.maxY - size.height
             }
         }
         window.setFrame(frame.integral, display: true)
@@ -81,7 +92,8 @@ import SwiftUI
 
 @MainActor @Observable final class PanelState {
     var visible = false // drives the animation
-    var place = AttachedShape.Place.free
+    var edge = Side.top // that it grows out of
+    var fit = AttachedShape.Fit.free
 }
 
 private struct PanelView: View {
@@ -107,11 +119,12 @@ struct PanelChrome<Content: View>: View {
     var body: some View {
         let visible = state.visible, theme = Theme.shared
         if attached {
-            let shape = AttachedShape(place: state.place)
-            let away: CGSize = switch state.place {
-            case .below: CGSize(width: 0, height: -1)
-            case .above: CGSize(width: 0, height: 1)
-            case .free, .onTop, .onBottom: CGSize(width: -1, height: 0)
+            let shape = AttachedShape(edge: state.edge, fit: state.fit)
+            let away: CGSize = switch state.edge {
+            case .top: CGSize(width: 0, height: -1)
+            case .bottom: CGSize(width: 0, height: 1)
+            case .left: CGSize(width: -1, height: 0)
+            case .right: CGSize(width: 1, height: 0)
             }
             content
                 .padding(shape.padding)

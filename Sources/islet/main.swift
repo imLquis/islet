@@ -3,6 +3,8 @@ import SwiftUI
 
 // islet                     run the shell
 // islet layout [name|next]  switch the layout, or print it
+// islet position [left|top|bottom|right [all]]  move Frame's bar on the monitor with
+//                           the mouse, or on all; or print where it is
 // islet toggle <panel>      open or close a panel on the main screen
 // islet snapshot <file>     draw the shell's windows into a PNG (needs no permission)
 // islet colors              make the colours from the wallpaper anew
@@ -12,6 +14,7 @@ MainActor.assumeIsolated {
     let arguments = Array(CommandLine.arguments.dropFirst())
 
     if let command = arguments.first {
+        let sides = Side.allCases.map(\.rawValue)
         let layouts = LayoutKind.allCases.map(\.rawValue)
         switch (command, arguments.count) {
         case ("layout", 1):
@@ -19,11 +22,17 @@ MainActor.assumeIsolated {
             print((data.flatMap { try? JSONDecoder().decode(Config.self, from: $0) } ?? Config()).layout.rawValue)
             exit(0)
         case ("layout", 2) where layouts.contains(arguments[1]) || arguments[1] == "next",
+             ("position", 2) where sides.contains(arguments[1]),
+             ("position", 3) where sides.contains(arguments[1]) && arguments[2] == "all",
              ("toggle", 2) where PanelKind(rawValue: arguments[1]) != nil,
              ("snapshot", 2), ("colors", 1), ("quit", 1):
             var sent = arguments
             if command == "snapshot" { sent[1] = URL(fileURLWithPath: sent[1]).path }
             DistributedNotificationCenter.default().postNotificationName(channel, object: sent.joined(separator: "\n"), deliverImmediately: true)
+            exit(0)
+        case ("position", 1):
+            Settings.shared.load()
+            NSScreen.screens.forEach { print("\($0.localizedName): \(Settings.shared.side(of: $0).rawValue)") }
             exit(0)
         case ("login", 1),
              ("login", 2) where ["on", "off"].contains(arguments[1]):
@@ -38,7 +47,7 @@ MainActor.assumeIsolated {
             }
             exit(0)
         default:
-            print("usage: islet [layout [\(layouts.joined(separator: "|"))|next] | toggle <\(PanelKind.allCases.map(\.rawValue).joined(separator: "|"))> | colors | snapshot <file> | login [on|off] | quit]")
+            print("usage: islet [layout [\(layouts.joined(separator: "|"))|next] | position [\(sides.joined(separator: "|")) [all]] | toggle <\(PanelKind.allCases.map(\.rawValue).joined(separator: "|"))> | colors | snapshot <file> | login [on|off] | quit]")
             exit(2)
         }
     }

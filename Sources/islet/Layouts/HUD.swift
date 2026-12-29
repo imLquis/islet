@@ -32,18 +32,19 @@ import SwiftUI
     }
 
     private func make() {
-        guard let screen = (NSScreen.main ?? NSScreen.screens.first)?.frame else { return }
+        guard let display = NSScreen.main ?? NSScreen.screens.first else { return }
+        let screen = display.frame, opening = Bar.opening(Settings.shared.side(of: display), on: display)
         let layout = Settings.shared.config.layout, state = PanelState()
-        state.place = layout == .full ? .below : layout == .frame ? .above : .free
+        state.edge = layout == .full ? .top : .bottom
         self.state = state
         let window = ShellWindow(frame: .zero, view: PanelChrome(attached: layout == .full || layout == .frame, state: state) { HUDContent() }
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] size in
                 guard let self, self.state === state else { return }
-                let middle = layout == .frame ? screen.midX + (Style.barWidth - Style.border) / 2 : screen.midX
+                let middle = layout == .frame ? opening.midX : screen.midX
                 let y = switch layout {
                 case .full: screen.maxY - Style.topBar - size.height
-                case .frame: screen.minY + Style.border
+                case .frame: opening.minY
                 case .islands, .capsule: screen.minY + 48
                 }
                 self.window?.setFrame(NSRect(x: middle - size.width / 2, y: y, width: size.width, height: size.height).integral, display: true)

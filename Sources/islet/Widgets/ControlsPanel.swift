@@ -24,23 +24,32 @@ struct ControlsPanel: View {
                     LevelRow(symbol: "sun.max.fill", value: level) { brightness.set($0) }
                 }
             }
-            HStack(spacing: 2) {
-                ForEach(LayoutKind.allCases, id: \.self) { layout in
-                    let current = Settings.shared.config.layout == layout
-                    Button { Settings.shared.set(layout: layout) } label: {
-                        Text(layout.rawValue.capitalized).font(Style.font(Style.small)).foregroundStyle(current ? Theme.shared.bright : Theme.shared.dim)
-                            .frame(maxWidth: .infinity).frame(height: 26)
-                            .background(Theme.shared.raised.opacity(current ? 0.6 : 0), in: .rect(cornerRadius: 7))
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                }
+            choice(LayoutKind.allCases, Settings.shared.config.layout) { Text($0.rawValue.capitalized) } pick: { Settings.shared.set(layout: $0) }
+            if let bar = Panels.shared.bar, bar.layout == .frame {
+                choice(Side.allCases, bar.side) { side in
+                    Image(systemName: "rectangle.\(side.rawValue)half.inset.filled").font(.system(size: 13))
+                        .accessibilityLabel("Bar: \(side.rawValue)").help("Bar: \(side.rawValue)")
+                } pick: { Settings.shared.set(side: $0, on: bar.screen) }
             }
-            .padding(2).background(Theme.shared.raised.opacity(0.15), in: .rect(cornerRadius: 9))
         }
         .padding(12)
         .frame(width: 312)
         .task { await switches.refresh() }
+    }
+
+    private func choice<Value: Hashable>(_ all: [Value], _ current: Value, @ViewBuilder label: @escaping (Value) -> some View, pick: @escaping (Value) -> Void) -> some View {
+        HStack(spacing: 2) {
+            ForEach(all, id: \.self) { value in
+                Button { pick(value) } label: {
+                    label(value).font(Style.font(Style.small)).foregroundStyle(value == current ? Theme.shared.bright : Theme.shared.dim)
+                        .frame(maxWidth: .infinity).frame(height: 26)
+                        .background(Theme.shared.raised.opacity(value == current ? 0.6 : 0), in: .rect(cornerRadius: 7))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2).background(Theme.shared.raised.opacity(0.15), in: .rect(cornerRadius: 9))
     }
 
     private func tile(_ symbol: String, _ name: String, _ on: Bool, action: @escaping () -> Void) -> some View {
