@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Control center: switches, levels, and the choice of layout
+/// Control center: connections, switches, levels, and the choice of layout
 struct ControlsPanel: View {
     var body: some View {
         let switches = Switches.shared, battery = Battery.shared, mic = Audio.input, sound = Audio.output, brightness = Brightness.shared
         VStack(spacing: 8) {
+            Connections()
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
                 tile(switches.dark ? "moon.fill" : "sun.max.fill", "Dark mode", switches.dark) { switches.toggleDark() }
                 tile(mic.symbol, "Mic", !mic.muted) { mic.toggleMute() }.disabled(!mic.canMute)

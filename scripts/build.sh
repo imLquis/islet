@@ -20,6 +20,12 @@ cat > "$app/Contents/Info.plist" <<'P'
   <key>LSUIElement</key><true/>
   <key>NSCalendarsFullAccessUsageDescription</key>
   <string>islet shows your current and next event, and today's events, in the bar.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>macOS only shows the names of Wi-Fi networks to apps that may know your location. islet does not use the location itself.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>macOS only shows the names of Wi-Fi networks to apps that may know your location. islet does not use the location itself.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>islet shows your Bluetooth devices in the control center, and connects them when you click them.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>islet shows and controls the song that Music plays, and asks macOS to log out, restart or shut down when you choose so.</string>
 </dict></plist>

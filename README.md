@@ -20,6 +20,11 @@ place around the screen. Rest the mouse on the left or bottom edge to open sound
 close when the mouse leaves. There are also a dashboard, a control center, a
 power menu, and a display for volume and brightness changes.
 
+**In the control center:** Wi-Fi, Bluetooth and sound output (the icon switches, the row unfolds
+the list), and your switches. macOS shows Wi-Fi names only to apps that may use Location, so
+islet asks for that when you click "Allow Location". Switching off Bluetooth takes a second click
+while a mouse or keyboard is connected through it.
+
 A right click is a shortcut: pause the music, mute the mic or the volume, switch Low Power
 Mode, open the event's link or Calendar, or lock the screen (on the power button).
 
