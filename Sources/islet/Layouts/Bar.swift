@@ -42,6 +42,11 @@ import SwiftUI
             case .bottom: NSRect(x: f.minX, y: f.minY, width: f.width, height: inset.bottom)
             }
             main = add(place, FrameBar(bar: self))
+            for (edge, kind) in EdgeStrip.panels where edge != side {
+                let strip = add(EdgeStrip.frame(edge, on: f), EdgeStrip(kind: kind, bar: self))
+                strip.level = .statusBar // above the windows
+                strip.ignoresMouseEvents = false // else an invisible window gets none
+            }
         }
     }
 

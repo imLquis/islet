@@ -9,6 +9,7 @@ import SwiftUI
     @ObservationIgnored private(set) var window: ShellWindow?
     @ObservationIgnored private var state = PanelState()
     @ObservationIgnored private var clicks: Any?
+    @ObservationIgnored private var leaving: Task<Void, Never>?
 
     func start() {
         // Only sees clicks in other apps, which are the ones that should close it
@@ -22,7 +23,28 @@ import SwiftUI
         if open?.shared == kind.shared, self.bar === bar { close() } else { show(kind, on: bar) }
     }
 
+    /// Opened by the mouse at the edge of the screen: closes when the mouse goes away again
+    func push(_ kind: PanelKind, on bar: Bar) {
+        show(kind, on: bar)
+        guard let window else { return }
+        let start = NSEvent.mouseLocation
+        leaving = Task { [weak self] in
+            var inside = false, away = 0
+            while away < 3 { // 0.3 seconds
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+                let mouse = NSEvent.mouseLocation, frame = window.frame
+                if frame.contains(mouse) { inside = true }
+                // Until it has reached the panel, it may be anywhere on the way there
+                let near = (inside ? frame : frame.union(NSRect(origin: start, size: .zero))).insetBy(dx: -24, dy: -24)
+                away = near.contains(mouse) || NSEvent.pressedMouseButtons != 0 ? 0 : away + 1
+            }
+            if self?.window === window { self?.close() }
+        }
+    }
+
     func close(animated: Bool = true) {
+        leaving?.cancel()
         guard open != nil else { return }
         open = nil
         guard let old = window else { return }
@@ -33,6 +55,7 @@ import SwiftUI
 
     private func show(_ kind: PanelKind, on bar: Bar) {
         guard kind.available, bar.anchor(kind) != nil else { return }
+        leaving?.cancel()
         window?.orderOut(nil)
         self.bar = bar
         open = kind
