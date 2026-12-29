@@ -1,0 +1,69 @@
+import SwiftUI
+
+let channel = Notification.Name("islet.command")
+
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var bars: [Bar] = []
+
+    func applicationDidFinishLaunching(_: Notification) {
+        Settings.shared.start(); Theme.shared.start(); Clock.shared.start()
+        Audio.shared.start(); WindowManager.shared.start(); Panels.shared.start()
+        Settings.shared.changed = { [weak self] in self?.rebuild() }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rebuild(force: true) }
+        }
+        DistributedNotificationCenter.default().addObserver(forName: channel, object: nil, queue: .main) { [weak self] note in
+            let words = (note.object as? String ?? "").components(separatedBy: "\n")
+            MainActor.assumeIsolated { self?.run(words) }
+        }
+        rebuild()
+    }
+
+    func applicationWillTerminate(_: Notification) {
+        WindowManager.shared.stop()
+        // Leave the gaps that a bar along the top needs, which is what SketchyBar has
+        if Settings.shared.config.manageGaps { Bar.gaps(.islands).apply() }
+    }
+
+    private func rebuild(force: Bool = false) {
+        let layout = Settings.shared.config.layout
+        guard force || bars.first?.layout != layout else { return }
+        Panels.shared.close(animated: false)
+        let old = bars
+        bars = NSScreen.screens.map { Bar(screen: $0, layout: layout) } // new ones first: no flash
+        old.forEach { $0.remove() }
+        if Settings.shared.config.manageGaps { Bar.gaps(layout).apply() }
+    }
+
+    private func run(_ words: [String]) {
+        switch words[0] {
+        case "layout":
+            let all = LayoutKind.allCases, now = all.firstIndex(of: Settings.shared.config.layout)!
+            Settings.shared.set(layout: LayoutKind(rawValue: words[1]) ?? all[(now + 1) % all.count])
+        case "toggle":
+            if let kind = PanelKind(rawValue: words[1]), let bar = bars.first { Panels.shared.toggle(kind, on: bar) }
+        case "snapshot": snapshot(words[1])
+        case "quit": NSApp.terminate(nil)
+        default: break
+        }
+    }
+
+    /// The shell's own windows on a plain background, as they lie on the main screen
+    private func snapshot(_ path: String) {
+        guard let bar = bars.first else { return }
+        let screen = bar.screen.frame
+        let image = NSImage(size: screen.size)
+        image.lockFocus()
+        NSColor(white: 0.45, alpha: 1).setFill()
+        NSRect(origin: .zero, size: screen.size).fill()
+        for window in bar.windows + [Panels.shared.window].compactMap({ $0 }) {
+            guard let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            rep.draw(in: window.frame.offsetBy(dx: -screen.minX, dy: -screen.minY), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+        }
+        image.unlockFocus()
+        if let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) {
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        }
+    }
+}
