@@ -33,6 +33,8 @@ struct PopupApp: Identifiable, Equatable {
     var shown: [Workspace] { workspaces.filter { !$0.apps.isEmpty || $0.id == focused } }
 
     @ObservationIgnored private var stream: Process?
+    @ObservationIgnored private var waiting = false
+    @ObservationIgnored private var refreshed = Date.distantPast
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var frontWindow: String?
 
@@ -106,23 +108,30 @@ struct PopupApp: Identifiable, Equatable {
     }
 
     private func handle(_ event: Event) {
+        var urgent = false
         switch event.channel {
         case "active-workspace":
-            if let name = event.result?.payload?.workspace?.rawName, name != focused { focused = name; focusChanged() }
+            if let name = event.result?.payload?.workspace?.rawName, name != focused { focused = name; focusChanged(); urgent = true }
         case "focus":
             let window = event.result?.payload?.window?.id
-            if window != frontWindow { frontWindow = window; focusChanged() }
+            if window != frontWindow { frontWindow = window; focusChanged(); urgent = true }
         default: break
         }
-        refresh()
+        refresh(urgent: urgent)
     }
 
-    /// Several events come at once, so wait a moment and ask only once
-    private func refresh() {
+    /// Several events come at once, so wait a moment and ask only once. Titles can change many
+    /// times a second (a terminal's spinner), so without a new focus it is once a second at most.
+    private func refresh(urgent: Bool = true) {
+        if !urgent, waiting { return }
         pending?.cancel()
+        waiting = true
+        let wait = urgent ? 0.04 : max(0.04, 1 - Date().timeIntervalSince(refreshed))
         pending = Task {
-            try? await Task.sleep(for: .milliseconds(40))
+            try? await Task.sleep(for: .seconds(wait))
             guard !Task.isCancelled else { return }
+            waiting = false
+            refreshed = Date()
             async let spacesReply = Self.run(["query", "workspaces", "--format", "json"])
             async let windowsReply = Self.run(["query", "windows", "--format", "json"])
             guard let spaces = Self.decode(await spacesReply)?.workspaces,
