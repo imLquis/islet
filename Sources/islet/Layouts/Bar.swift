@@ -113,6 +113,18 @@ import SwiftUI
         return anchors[kind].map { NSRect(x: main.frame.minX + $0.minX, y: main.frame.maxY - $0.maxY, width: $0.width, height: $0.height) }
     }
 
+    /// The app in front fills the whole screen: a game, a film
+    var covered: Bool {
+        guard let app = NSWorkspace.shared.frontmostApplication?.processIdentifier, let main = NSScreen.screens.first,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
+        let f = screen.frame, whole = CGRect(x: f.minX, y: main.frame.maxY - f.maxY, width: f.width, height: f.height)
+        return list.contains { window in
+            guard window[kCGWindowOwnerPID as String] as? pid_t == app, let box = window[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: box) else { return false }
+            return frame.contains(whole)
+        }
+    }
+
     func remove() {
         windows.forEach { $0.orderOut(nil) }
         windows = []

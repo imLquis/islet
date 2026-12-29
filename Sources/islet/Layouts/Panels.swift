@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Opens one panel at a time, where the mouse is: at the widget that was clicked, or at the edge
+/// Opens one panel at a time, where the mouse is: at the widget under it, or at the edge
 /// of the screen that was pushed. From one widget to the next the same panel glides along the bar.
-/// It closes on a click elsewhere or when another window or workspace comes to the front.
+/// If the mouse opened it, it closes when the mouse leaves; after a click it stays. Both close on
+/// a click elsewhere or when another window or workspace comes to the front.
 @MainActor @Observable final class Panels {
     static let shared = Panels()
     private(set) var open: PanelKind?
@@ -12,7 +13,8 @@ import SwiftUI
     @ObservationIgnored private(set) var window: ShellWindow?
     @ObservationIgnored private var state = PanelState()
     @ObservationIgnored private var clicks: Any?
-    @ObservationIgnored private var leaving: Task<Void, Never>?
+    @ObservationIgnored private var waiting: Task<Void, Never>? // until the mouse has rested on a widget
+    @ObservationIgnored private var leaving: Task<Void, Never>? // if the panel closes when the mouse leaves
 
     func start() {
         // Only sees clicks in other apps, which are the ones that should close it
@@ -22,33 +24,62 @@ import SwiftUI
         WindowManager.shared.focusChanged = { Panels.shared.close() }
     }
 
+    /// A click. On a panel that only came with the mouse it keeps that open, else it opens or closes.
     func toggle(_ kind: PanelKind, on bar: Bar) {
-        if open?.shared == kind.shared, self.bar === bar { close() } else { show(kind, on: bar) }
+        waiting?.cancel()
+        let came = leaving != nil // with the mouse
+        stay()
+        if open?.shared != kind.shared || self.bar !== bar { show(kind, on: bar) } else if !came { close() }
     }
 
-    /// Opened by the mouse at the edge of the screen: closes when the mouse goes away again
-    func push(_ kind: PanelKind, from edge: Side, on bar: Bar) {
-        show(kind, on: bar, pushed: edge)
-        guard let window else { return }
-        let state = state, start = NSEvent.mouseLocation
-        leaving = Task { [weak self] in
-            var inside = false, away = 0
-            while away < 3 { // 0.3 seconds
-                try? await Task.sleep(for: .milliseconds(100))
-                guard !Task.isCancelled else { return }
-                let mouse = NSEvent.mouseLocation, box = state.box
-                let frame = NSRect(x: window.frame.minX + box.minX, y: window.frame.maxY - box.maxY, width: box.width, height: box.height)
-                if frame.contains(mouse) { inside = true }
-                // Until it has reached the panel, it may be anywhere on the way there
-                let near = (inside ? frame : frame.union(NSRect(origin: start, size: .zero))).insetBy(dx: -24, dy: -24)
-                away = near.contains(mouse) || NSEvent.pressedMouseButtons != 0 ? 0 : away + 1
-            }
-            if self?.window === window { self?.close() }
+    /// The mouse came to a widget, or left it. Resting there for a moment opens its panel; just
+    /// passing over it does not.
+    func hover(_ kind: PanelKind, on bar: Bar, _ inside: Bool) {
+        waiting?.cancel()
+        guard inside, kind.available, open?.shared != kind.shared || self.bar !== bar else { return }
+        waiting = Task {
+            try? await Task.sleep(for: .milliseconds(open == nil ? 150 : 80))
+            guard !Task.isCancelled, NSEvent.pressedMouseButtons == 0, !bar.covered else { return }
+            let kept = open != nil && leaving == nil && self.bar === bar // clicked before: stays open
+            show(kind, on: bar)
+            if !kept { closeWhenLeft() }
         }
     }
 
-    func close(animated: Bool = true) {
+    /// Opened by the mouse at the edge of the screen
+    func push(_ kind: PanelKind, from edge: Side, on bar: Bar) {
+        show(kind, on: bar, pushed: edge)
+        closeWhenLeft()
+    }
+
+    /// Closes the panel when the mouse goes away from it and from what opened it
+    private func closeWhenLeft() {
+        guard let window else { return }
+        let state = state, start = NSEvent.mouseLocation
         leaving?.cancel()
+        leaving = Task { [weak self] in
+            var away = 0
+            while away < 3 { // 0.3 seconds
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled, let self, self.window === window, let open else { return }
+                let mouse = NSEvent.mouseLocation, box = state.box
+                let panel = NSRect(x: window.frame.minX + box.minX, y: window.frame.maxY - box.maxY, width: box.width, height: box.height)
+                let source = (state.pushed ? nil : bar?.anchor(open)) ?? NSRect(origin: start, size: .zero)
+                let near = [panel, source].contains { $0.insetBy(dx: -24, dy: -24).contains(mouse) }
+                away = near || NSEvent.pressedMouseButtons != 0 ? 0 : away + 1
+            }
+            self?.close()
+        }
+    }
+
+    private func stay() {
+        leaving?.cancel()
+        leaving = nil
+    }
+
+    func close(animated: Bool = true) {
+        waiting?.cancel()
+        stay()
         guard open != nil else { return }
         open = nil
         guard let old = window else { return }

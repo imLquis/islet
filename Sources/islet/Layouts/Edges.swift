@@ -27,21 +27,9 @@ struct EdgeStrip: View {
             guard on else { return }
             waiting = Task {
                 try? await Task.sleep(for: .milliseconds(100))
-                guard !Task.isCancelled, Panels.shared.open == nil, NSEvent.pressedMouseButtons == 0, !covered else { return }
+                guard !Task.isCancelled, Panels.shared.open == nil, NSEvent.pressedMouseButtons == 0, !bar.covered else { return }
                 Panels.shared.push(kind, from: edge, on: bar)
             }
-        }
-    }
-
-    /// The app in front fills the whole screen: a game, a film
-    private var covered: Bool {
-        guard let app = NSWorkspace.shared.frontmostApplication?.processIdentifier, let main = NSScreen.screens.first,
-              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
-        let f = bar.screen.frame, screen = CGRect(x: f.minX, y: main.frame.maxY - f.maxY, width: f.width, height: f.height)
-        return list.contains { window in
-            guard window[kCGWindowOwnerPID as String] as? pid_t == app, let box = window[kCGWindowBounds as String] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: box) else { return false }
-            return frame.contains(screen)
         }
     }
 }

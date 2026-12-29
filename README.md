@@ -15,7 +15,8 @@ happens, and about 30 MB of memory.
 - `frame`: a slim bar on any side and a thin border around the screen
 
 **In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic, volume, battery,
-next event, clock. Click one for its panel, which opens right there; click the next one and it glides over.
+next event, clock. Rest the mouse on one and its panel opens right there; move to the next one and it glides over.
+It closes when the mouse leaves. Click to keep it open, and click again to close it.
 There are also a dashboard, a control center, a power menu, and a display for volume and
 brightness changes.
 

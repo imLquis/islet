@@ -89,10 +89,10 @@ struct PanelButton: View {
                     }
                 }
                 .contentShape(.rect)
-                .onHover { hovering = $0 }
                 .modifier(Anchor(kinds: onSurface ? [kind] : [], bar: bar))
                 .onTapGesture { Panels.shared.toggle(kind, on: bar) }
                 .overlay(RightClick { Panels.shared.close(); kind.rightClick() })
+                .onHover { hovering = $0; Panels.shared.hover(kind, on: bar, $0) } // outside the overlay, which would hide the mouse from it
         }
     }
 }
