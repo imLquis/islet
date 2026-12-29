@@ -46,13 +46,15 @@ enum PanelKind: String, CaseIterable {
         }
     }
 
+    /// Those that switch something leave the panel open, as it shows the change. Those that lead
+    /// elsewhere close it.
     @MainActor func rightClick() {
         switch self {
         case .dashboard, .controls, .app, .volume: break // the volume has its own
-        case .power: PowerAction.lock.run()
+        case .power: Panels.shared.close(); PowerAction.lock.run()
         case .music: Music.shared.toggle()
         case .battery: Battery.shared.set(lowPower: !Battery.shared.lowPower)
-        case .clock: Agenda.shared.open(Agenda.shared.current)
+        case .clock: Panels.shared.close(); Agenda.shared.open(Agenda.shared.current)
         case .notices: Notices.shared.clear()
         }
     }
@@ -88,7 +90,7 @@ struct PanelButton: View {
                 .contentShape(.rect)
                 .modifier(Anchor(kinds: onSurface ? [kind] : [], bar: bar))
                 .onTapGesture { Panels.shared.toggle(kind, on: bar) }
-                .overlay { if kind != .volume { RightClick { Panels.shared.close(); kind.rightClick() } } }
+                .overlay { if kind != .volume { RightClick { kind.rightClick() } } }
                 .onHover { hovering = $0; Panels.shared.hover(kind, on: bar, $0) } // outside the overlay, which would hide the mouse from it
         }
     }

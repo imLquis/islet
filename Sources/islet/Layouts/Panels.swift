@@ -58,7 +58,7 @@ import SwiftUI
         guard inside, !kept, kind.available, open != kind || self.bar !== bar else { return }
         waiting = Task {
             try? await Task.sleep(for: .milliseconds(open == nil ? 150 : 80))
-            guard !Task.isCancelled, !kept, NSEvent.pressedMouseButtons == 0, !bar.covered else { return }
+            guard !Task.isCancelled, !kept, NSEvent.pressedMouseButtons & 1 == 0, !bar.covered else { return }
             show(kind, on: bar)
             closeWhenLeft()
         }

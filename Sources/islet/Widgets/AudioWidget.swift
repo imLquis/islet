@@ -24,7 +24,7 @@ struct SoundWidget: View {
         }
         .padding(vertical ? .vertical : .horizontal, 5)
         .frame(width: vertical ? 28 : nil, height: vertical ? nil : Style.chip)
-        .overlay(RightClick { Panels.shared.close(); audio.toggleMute() })
+        .overlay(RightClick { audio.toggleMute() })
     }
 }
 
