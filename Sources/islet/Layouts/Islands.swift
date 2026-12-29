@@ -15,7 +15,7 @@ struct IslandsBar: View {
             Island(.battery, bar: bar)
             Island(.agenda, bar: bar)
             Island(.clock, bar: bar)
-            Island(.controls, .power, bar: bar)
+            Island(.notices, .controls, .power, bar: bar)
         }
         .padding(.horizontal, 26).padding(.top, 8)
         .frame(maxHeight: .infinity, alignment: .top)

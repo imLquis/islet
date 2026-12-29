@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A widget that opens a panel. Layouts place the widget; the panel is the same everywhere.
 enum PanelKind: String, CaseIterable {
-    case dashboard, app, music, mic, volume, battery, agenda, clock, controls, power
+    case dashboard, app, music, mic, volume, battery, agenda, clock, notices, controls, power
 
     @MainActor @ViewBuilder func widget(vertical: Bool) -> some View {
         switch self {
@@ -16,6 +16,7 @@ enum PanelKind: String, CaseIterable {
         case .battery: BatteryWidget(vertical: vertical)
         case .agenda: AgendaWidget(vertical: vertical)
         case .clock: ClockWidget(vertical: vertical)
+        case .notices: NoticesWidget()
         }
     }
 
@@ -33,6 +34,7 @@ enum PanelKind: String, CaseIterable {
         case .mic, .volume: SoundPanel()
         case .battery: BatteryPanel()
         case .agenda, .clock: DayPanel()
+        case .notices: NoticesPanel()
         }
     }
 
@@ -65,6 +67,7 @@ enum PanelKind: String, CaseIterable {
         case .battery: Battery.shared.set(lowPower: !Battery.shared.lowPower)
         case .agenda: Agenda.shared.open(Agenda.shared.current)
         case .clock: Agenda.shared.open(nil)
+        case .notices: Notices.shared.clear()
         }
     }
 }

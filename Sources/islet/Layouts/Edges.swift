@@ -5,7 +5,7 @@ import SwiftUI
 /// follow the mouse. It is about as long as the panel, which so opens where the mouse is.
 /// The bar's own edge has none: there you are on the way to a widget.
 struct EdgeStrip: View {
-    static let panels: [(edge: Side, kind: PanelKind, length: CGFloat)] = [(.left, .volume, 240), (.bottom, .music, 290)]
+    static let panels: [(edge: Side, kind: PanelKind, length: CGFloat)] = [(.left, .volume, 240), (.bottom, .music, 290), (.right, .notices, 240)]
     let kind: PanelKind
     let edge: Side
     let bar: Bar

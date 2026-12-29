@@ -9,7 +9,7 @@ let channel = Notification.Name("islet.command")
         Settings.shared.start(); Theme.shared.start(); Clock.shared.start()
         Audio.output.start(); Audio.input.start(); WindowManager.shared.start(); Panels.shared.start()
         Battery.shared.start(); Agenda.shared.start(); Music.shared.start()
-        Brightness.shared.start(); Switches.shared.start(); MediaKeys.shared.start()
+        Brightness.shared.start(); Switches.shared.start(); MediaKeys.shared.start(); Notices.shared.start()
         Settings.shared.changed = { [weak self] in self?.rebuild() }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuild(force: true) }

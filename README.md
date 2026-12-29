@@ -15,21 +15,28 @@ happens, and about 30 MB of memory.
 - `frame`: a slim bar on any side and a thin border around the screen
 
 **In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic, volume, battery,
-next event, clock. Rest the mouse on one and its panel opens right there; move to the next one and it glides over.
+next event, clock, notifications. Rest the mouse on one and its panel opens right there; move to the next one and it glides over.
 It closes when the mouse leaves. Click to keep it open, and click again to close it.
 There are also a dashboard, a control center, a power menu, and a display for volume and
 brightness changes.
 
-In `frame`, rest the mouse on the middle of the bottom edge to open the music, or of the left
-edge for the sound. They open where the mouse is and close when it leaves.
+In `frame`, rest the mouse on the middle of the bottom edge to open the music, of the left
+edge for the sound, or of the right edge for the notifications. They open where the mouse is
+and close when it leaves.
 
 **In the control center:** Wi-Fi, Bluetooth and sound output (the icon switches, the row unfolds
 the list), and your switches. macOS shows Wi-Fi names only to apps that may use Location, so
 islet asks for that when you click "Allow Location". Switching off Bluetooth takes a second click
 while a mouse or keyboard is connected through it.
 
+**Notifications:** the bell collects the banners macOS shows, for which islet needs Accessibility.
+It keeps the last 50, in memory only. A click opens the app. Banners macOS holds back are missing:
+during a Focus, and while the screen is shared. DisplayLink counts as sharing, so with such a
+monitor allow notifications for that in System Settings > Notifications. If several come within
+a second, some may be missing too.
+
 A right click is a shortcut: pause the music, mute the mic or the volume, switch Low Power
-Mode, open the event's link or Calendar, or lock the screen (on the power button).
+Mode, open the event's link or Calendar, clear the notifications, or lock the screen (on the power button).
 
 ## Install
 

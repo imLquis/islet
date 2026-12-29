@@ -6,7 +6,7 @@ struct FrameBar: View {
     var body: some View {
         let vertical = bar.side.vertical
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 2))
-        let widgets: [PanelKind] = vertical ? [.music, .agenda, .mic, .volume, .battery, .clock] : [.music, .mic, .volume, .battery, .agenda, .clock]
+        let widgets: [PanelKind] = vertical ? [.music, .agenda, .mic, .volume, .battery, .clock, .notices] : [.music, .mic, .volume, .battery, .agenda, .clock, .notices]
         layout {
             PanelButton(kind: .dashboard, bar: bar, vertical: vertical)
             line(vertical)
