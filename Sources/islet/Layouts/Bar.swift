@@ -80,7 +80,7 @@ final class ShellWindow: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        let host = Host(rootView: AnyView(view))
+        let host = Host(rootView: AnyView(view.focusEffectDisabled()))
         host.sizingOptions = []
         host.safeAreaRegions = []
         contentView = host
@@ -88,6 +88,9 @@ final class ShellWindow: NSPanel {
     }
 
     override var canBecomeKey: Bool { false }
+    // Nothing here is used with the keyboard. With "Keyboard navigation" on in macOS, a clicked
+    // button would become the focused one and keep a ring around it.
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool { responder == nil && super.makeFirstResponder(nil) }
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 
     private final class Host: NSHostingView<AnyView> {
