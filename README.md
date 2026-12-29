@@ -124,3 +124,7 @@ Brightness works for the built-in screen and Apple displays; macOS has no way to
 
 App icons: [sketchybar-app-font](https://github.com/kvndrsslr/sketchybar-app-font) (CC0), whose
 table of app names is in `Resources/app-icons.tsv`.
+
+## License
+
+[MIT](LICENSE)
