@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A widget that opens a panel. Layouts place the widget; the panel is the same everywhere.
 enum PanelKind: String, CaseIterable {
-    case dashboard, app, music, volume, battery, clock, notices, controls, power
+    case dashboard, app, workspace, music, volume, battery, clock, notices, controls, power
 
     @MainActor @ViewBuilder func widget(vertical: Bool) -> some View {
         switch self {
@@ -15,6 +15,7 @@ enum PanelKind: String, CaseIterable {
         case .battery: BatteryWidget(vertical: vertical)
         case .clock: ClockWidget(vertical: vertical)
         case .notices: NoticesWidget()
+        case .workspace: EmptyView() // the workspaces widget has its own buttons
         }
     }
 
@@ -33,6 +34,7 @@ enum PanelKind: String, CaseIterable {
         case .battery: BatteryPanel()
         case .clock: DayPanel()
         case .notices: NoticesPanel()
+        case .workspace: WorkspacePanel(space: WindowManager.shared.focused)
         }
     }
 
@@ -50,7 +52,7 @@ enum PanelKind: String, CaseIterable {
     /// elsewhere close it.
     @MainActor func rightClick() {
         switch self {
-        case .dashboard, .controls, .app, .volume: break // the volume has its own
+        case .dashboard, .controls, .app, .volume, .workspace: break // the volume has its own
         case .power: Panels.shared.close(); PowerAction.lock.run()
         case .music: Music.shared.toggle()
         case .battery: Battery.shared.set(lowPower: !Battery.shared.lowPower)

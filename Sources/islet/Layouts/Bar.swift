@@ -6,6 +6,7 @@ import SwiftUI
     let layout: LayoutKind
     let side: Side // that the bar is on
     var anchors: [PanelKind: CGRect] = [:] // in the bar window, from its top left
+    var spaces: [String: CGRect] = [:] // the workspaces, the same way
     private(set) var windows: [NSWindow] = []
     private var main: NSWindow? // the one with the widgets
 
@@ -169,7 +170,8 @@ import SwiftUI
     /// The widget's place on the screen
     func anchor(_ kind: PanelKind) -> NSRect? {
         guard let main else { return nil }
-        return anchors[kind].map { NSRect(x: main.frame.minX + $0.minX, y: main.frame.maxY - $0.maxY, width: $0.width, height: $0.height) }
+        let box = kind == .workspace ? Panels.shared.space.flatMap { spaces[$0] } : anchors[kind]
+        return box.map { NSRect(x: main.frame.minX + $0.minX, y: main.frame.maxY - $0.maxY, width: $0.width, height: $0.height) }
     }
 
     /// The app in front fills the whole screen: a game, a film

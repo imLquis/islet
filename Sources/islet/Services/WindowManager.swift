@@ -9,6 +9,9 @@ struct AppWindow: Identifiable, Equatable {
     let id, app, title, workspace: String
     let focused, visible: Bool
     let slot: Int? // a pop-up's scratchpad
+    var number: Int? // macOS's own id for it, for its picture
+    var column: Int? // where it is tiled, from the left; nil: it floats
+    var size = CGSize.zero
 }
 
 /// An app that OmniWM shows as a pop-up: a popup({...}) line in its init.luau
@@ -28,6 +31,8 @@ struct PopupApp: Identifiable, Equatable {
     private(set) var frontApp = ""
     /// Called when the workspace or window in front changes: closes an open panel
     @ObservationIgnored var focusChanged: () -> Void = {}
+    /// Called with the windows that were just in front, when another workspace or window comes
+    @ObservationIgnored var leaving: ([AppWindow]) -> Void = { _ in }
     /// Called when the windows have been asked for again
     @ObservationIgnored var updated: () -> Void = {}
 
@@ -73,6 +78,8 @@ struct PopupApp: Identifiable, Equatable {
     }
 
     func go(to window: AppWindow) { Task { await Self.run(["window", "navigate", window.id]) } }
+    func close(_ window: AppWindow) { Task { await Self.run(["window", "close", window.id]); refresh() } }
+    func move(_ id: String, to workspace: String) { Task { await Self.run(["window", "move-to-workspace", id, workspace]); refresh() } }
 
     func toggle(_ popup: PopupApp) {
         if windows.contains(where: { $0.slot == popup.id }) {
@@ -113,10 +120,17 @@ struct PopupApp: Identifiable, Equatable {
         var urgent = false
         switch event.channel {
         case "active-workspace":
-            if let name = event.result?.payload?.workspace?.rawName, name != focused { focused = name; focusChanged(); urgent = true }
+            if let name = event.result?.payload?.workspace?.rawName, name != focused {
+                let old = focused
+                leaving(windows.filter { $0.workspace == old && $0.slot == nil })
+                focused = name; focusChanged(); urgent = true
+            }
         case "focus":
             let window = event.result?.payload?.window?.id
-            if window != frontWindow { frontWindow = window; focusChanged(); urgent = true }
+            if window != frontWindow {
+                leaving(windows.filter { $0.id == frontWindow && $0.workspace == focused })
+                frontWindow = window; focusChanged(); urgent = true
+            }
         default: break
         }
         refresh(urgent: urgent)
@@ -148,7 +162,9 @@ struct PopupApp: Identifiable, Equatable {
             let list = windows.compactMap { window in
                 window.id.map {
                     AppWindow(id: $0, app: window.app?.name ?? "", title: window.title ?? "", workspace: window.workspace?.rawName ?? "",
-                              focused: window.isFocused == true, visible: window.isVisible == true, slot: window.scratchpadIndex)
+                              focused: window.isFocused == true, visible: window.isVisible == true, slot: window.scratchpadIndex,
+                              number: window.windowId, column: window.mode == "tiling" ? window.columnIndex : nil,
+                              size: CGSize(width: window.frame?.width ?? 0, height: window.frame?.height ?? 0))
                 }
             }
             if list != self.windows { self.windows = list }
@@ -165,8 +181,10 @@ struct PopupApp: Identifiable, Equatable {
     private struct Payload: Decodable { var workspace: Space?; var window: Window?; var workspaces: [Space]?; var windows: [Window]? }
     private struct Space: Decodable { var rawName: String; var isFocused: Bool? }
     private struct App: Decodable { var name: String? }
+    private struct Frame: Decodable { var width, height: Double }
     private struct Window: Decodable { var id: String?; var app: App?; var workspace: Space?; var title: String?
-        var isScratchpad, isFocused, isVisible: Bool?; var scratchpadIndex: Int? }
+        var isScratchpad, isFocused, isVisible: Bool?; var scratchpadIndex: Int?
+        var windowId, columnIndex: Int?; var mode: String?; var frame: Frame? }
 
     private nonisolated static func decode(_ data: Data) -> Payload? {
         (try? JSONDecoder().decode(Event.self, from: data))?.result?.payload

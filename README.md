@@ -32,6 +32,12 @@ one waits as a dot beside it. Rest the mouse on it, or on the middle of the top 
 it holds the dashboard (time, load, music, the next event) and a timer to start with one click,
 so the dashboard button leaves the bar. A click keeps it open.
 
+**Workspaces:** rest the mouse on one to see pictures of its windows, ordered like their
+columns; a click on one goes there, its cross or a middle click closes it, and dragging it onto
+another workspace moves it there. The app's panel shows its windows the same way. The pictures
+are taken when you leave a workspace or window, a few milliseconds each, and kept in memory only
+(30 MB at most).
+
 Rest the mouse on the middle of the bottom edge to open the music, of the left edge for the
 sound, or of the right edge for the notifications (but not on the bar's own edge). They open
 where the mouse is and close when it leaves.
@@ -89,6 +95,8 @@ macOS asks for these when they are first needed. islet works without them, minus
 - **Music:** cover and buttons
 - **Accessibility** (add islet yourself, in System Settings > Privacy & Security): islet then
   handles the volume and brightness keys, so only its own display shows, not macOS's too
+- **Screen Recording** ("Allow" in the workspace panel): pictures of the windows. macOS asks
+  to confirm it about once a month. Without it the panels show app icons.
 - **Full Disk Access** (add it yourself): only for Obsidian vaults in iCloud Drive, see
   [Colours](#colours)
 

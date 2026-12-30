@@ -8,7 +8,7 @@ let channel = Notification.Name("islet.command")
 
     func applicationDidFinishLaunching(_: Notification) {
         Settings.shared.start(); Theme.shared.start(); Clock.shared.start()
-        Audio.output.start(); Audio.input.start(); WindowManager.shared.start(); Panels.shared.start(); NotchIsland.shared.start()
+        Audio.output.start(); Audio.input.start(); WindowManager.shared.start(); Panels.shared.start(); NotchIsland.shared.start(); Previews.shared.start()
         Battery.shared.start(); Agenda.shared.start(); Music.shared.start()
         Brightness.shared.start(); Switches.shared.start(); MediaKeys.shared.start(); Notices.shared.start()
         Settings.shared.changed = { [weak self] in self?.rebuild() }

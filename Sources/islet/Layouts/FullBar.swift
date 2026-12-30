@@ -43,7 +43,7 @@ struct BarWidgets: View {
                 PanelButton(kind: .dashboard, bar: bar, vertical: vertical)
                 line(vertical)
             }
-            WorkspacesWidget(vertical: vertical)
+            WorkspacesWidget(bar: bar, vertical: vertical)
             if !WindowManager.shared.popups.isEmpty {
                 line(vertical)
                 PopupsWidget(vertical: vertical)

@@ -9,7 +9,7 @@ struct IslandsBar: View {
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         layout {
             if !Settings.shared.config.island { Island(.dashboard, bar: bar) } // else it is in the island
-            WorkspacesWidget(vertical: vertical)
+            WorkspacesWidget(bar: bar, vertical: vertical)
             if !WindowManager.shared.popups.isEmpty {
                 Island(bar: bar) { PopupsWidget(vertical: vertical).padding(vertical ? .vertical : .horizontal, 2) }
             }

@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor @Observable final class Panels {
     static let shared = Panels()
     private(set) var open: PanelKind?
+    private(set) var space: String? // the workspace whose panel is open
     private(set) var kept = false // open until a click closes it
     @ObservationIgnored private var changed = Date.distantPast // when it opened, moved or was kept
     @ObservationIgnored private(set) weak var bar: Bar?
@@ -42,7 +43,7 @@ import SwiftUI
     func toggle(_ kind: PanelKind, on bar: Bar) {
         waiting?.cancel()
         if open != kind || self.bar !== bar {
-            show(kind, on: bar)
+            show(kind, on: bar, space: kind == .workspace ? WindowManager.shared.focused : nil)
             keep()
         } else if !kept {
             keep()
@@ -53,13 +54,13 @@ import SwiftUI
 
     /// The mouse came to a widget, or left it. Resting there for a moment opens its panel; just
     /// passing over it does not, and nothing does while a panel is kept open.
-    func hover(_ kind: PanelKind, on bar: Bar, _ inside: Bool) {
+    func hover(_ kind: PanelKind, on bar: Bar, _ inside: Bool, space: String? = nil) {
         waiting?.cancel()
-        guard inside, !kept, kind.available, open != kind || self.bar !== bar else { return }
+        guard inside, !kept, kind.available, open != kind || self.bar !== bar || space != self.space else { return }
         waiting = Task {
             try? await Task.sleep(for: .milliseconds(open == nil ? 150 : 80))
             guard !Task.isCancelled, !kept, NSEvent.pressedMouseButtons & 1 == 0, !bar.covered else { return }
-            show(kind, on: bar)
+            show(kind, on: bar, space: space)
             closeWhenLeft()
         }
     }
@@ -111,22 +112,27 @@ import SwiftUI
         withAnimation(Style.motion) { state.visible = false } completion: { old.orderOut(nil); state.joined = false }
     }
 
-    private func show(_ kind: PanelKind, on bar: Bar, pushed edge: Side? = nil) {
-        guard kind.available, bar.anchor(kind) != nil else { return }
+    private func show(_ kind: PanelKind, on bar: Bar, pushed edge: Side? = nil, space: String? = nil) {
+        guard kind.available else { return }
+        let before = self.space
+        self.space = space // the workspace panel's anchor depends on it
+        guard bar.anchor(kind) != nil else { self.space = before; return }
         if open != nil, self.bar === bar, edge == nil, !state.pushed { // from widget to widget
             open = kind
             kept = false
             changed = Date()
             state.settled = false
-            return withAnimation(Style.glide) { state.kind = kind }
+            return withAnimation(Style.glide) { state.kind = kind; state.space = space }
         }
         close()
+        self.space = space
         NotchIsland.shared.close()
         self.bar = bar
         open = kind
         changed = Date()
         let state = PanelState() // its own, as the panel before may still be closing
         state.kind = kind
+        state.space = space
         state.edge = edge ?? bar.side
         state.pushed = edge != nil
         state.bar = bar
@@ -199,6 +205,7 @@ import SwiftUI
 
 @MainActor @Observable final class PanelState {
     var kind = PanelKind.dashboard
+    var space: String? // of the workspace panel
     /// What it is drawn on. Flat: it grows out of the bar or border, the same colour. Outlined:
     /// it grows out of the capsule or the edge, with an outline. Neck: it hangs from its island.
     /// Card: it floats.
@@ -226,13 +233,13 @@ private struct PanelStage: View {
     let resized: (PanelKind, CGSize) -> Void
 
     var body: some View {
-        let kind = state.kind, box = state.box
+        let kind = state.kind, box = state.box, space = state.space
         PanelChrome(state: state) {
             ZStack {
-                kind.panel.fixedSize()
+                Group { if kind == .workspace { WorkspacePanel(space: space ?? "") } else { kind.panel } }.fixedSize()
                     .padding(state.edge.edges, state.look == .neck ? NeckShape.neck : 0) // the neck's place
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { resized(kind, $0) }
-                    .id(kind)
+                    .id("\(kind.rawValue) \(space ?? "")")
                     .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.08))))
             }
             .frame(width: box.width, height: box.height, alignment: alignment)
