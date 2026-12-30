@@ -42,7 +42,7 @@ struct MusicPanel: View {
         let music = Music.shared, theme = Theme.shared
         VStack(spacing: 10) {
             HStack(spacing: 12) {
-                Button { Panels.shared.close(); music.open() } label: { Cover(size: 72, radius: 8) }.buttonStyle(.plain)
+                Button { Panels.shared.close(); NotchIsland.shared.close(); music.open() } label: { Cover(size: 72, radius: 8) }.buttonStyle(.plain)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(music.song?.title ?? "Nothing playing").font(Style.font(Style.title, .bold)).foregroundStyle(theme.bright)
                     Text(music.song?.artist ?? "").font(Style.font(Style.body)).foregroundStyle(theme.text)
@@ -77,7 +77,7 @@ struct MusicPanel: View {
 }
 
 /// Click to go to that point of the song
-private struct ProgressLine: View {
+struct ProgressLine: View {
     let value: Double
     let seek: (Double) -> Void
     var body: some View {

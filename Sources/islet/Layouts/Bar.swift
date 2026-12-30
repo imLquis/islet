@@ -43,6 +43,34 @@ import SwiftUI
             strip.level = .statusBar // above the windows
             strip.ignoresMouseEvents = false // else an invisible window gets none
         }
+        if Settings.shared.config.island { addIsland() }
+        restack()
+    }
+
+    /// Above the windows, so that nothing macOS draws for them (their shadows, the hidden menu
+    /// bar) tints it, and it has the same colour as its panels. Below them while an app fills
+    /// the whole screen, such as a game or a film.
+    func restack() {
+        let level: NSWindow.Level = covered ? NSWindow.Level(-20) : .floating
+        for window in windows where window.level != .statusBar && window.level != level { window.level = level }
+    }
+
+    /// At the top middle: at the notch, if the screen has one and the bar is not along the top;
+    /// else out of the border or bar there, or floating, below the bar if it is there
+    private func addIsland() {
+        let f = screen.frame, size = IslandStage.size
+        var attach = IslandStage.Attach.none, top: CGFloat = side == .top ? Self.depth(layout, side, on: screen) + 6 : 6
+        if side != .top, screen.safeAreaInsets.top > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            attach = .notch(CGSize(width: right.minX - left.maxX, height: screen.safeAreaInsets.top))
+            top = 0
+        } else if layout == .frame || layout == .full && side == .top {
+            attach = .border
+            top = layout == .frame ? Self.insets(side, on: screen).top : Self.depth(layout, side, on: screen)
+        }
+        let frame = NSRect(x: (f.midX - size.width / 2).rounded(), y: f.maxY - size.height, width: size.width, height: size.height)
+        let window = add(frame, IslandStage(screen: screen.uuid, attach: attach, top: top, edge: side != .top, frame: frame))
+        window.level = .statusBar // over the menu bar, where the notch is
+        window.identifier = NSUserInterfaceItemIdentifier("island")
     }
 
     /// A band along one edge of the screen

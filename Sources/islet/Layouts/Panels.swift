@@ -34,7 +34,7 @@ import SwiftUI
             }
             return event
         }
-        WindowManager.shared.focusChanged = { Panels.shared.close() }
+        WindowManager.shared.focusChanged = { Panels.shared.close(); NotchIsland.shared.close() }
     }
 
     /// A click on a widget. The first one keeps its panel open, the next one closes it; but not
@@ -121,6 +121,7 @@ import SwiftUI
             return withAnimation(Style.glide) { state.kind = kind }
         }
         close()
+        NotchIsland.shared.close()
         self.bar = bar
         open = kind
         changed = Date()

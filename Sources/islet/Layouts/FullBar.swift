@@ -39,8 +39,10 @@ struct BarWidgets: View {
         let vertical = bar.side.vertical
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 2))
         layout {
-            PanelButton(kind: .dashboard, bar: bar, vertical: vertical)
-            line(vertical)
+            if !Settings.shared.config.island { // else it is in the island
+                PanelButton(kind: .dashboard, bar: bar, vertical: vertical)
+                line(vertical)
+            }
             WorkspacesWidget(vertical: vertical)
             if !WindowManager.shared.popups.isEmpty {
                 line(vertical)

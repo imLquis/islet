@@ -78,7 +78,11 @@ struct Notice: Identifiable, Equatable {
         }
         guard !new.isEmpty else { return }
         all = Array((new + all).sorted { $0.date > $1.date }.prefix(50))
-        if Panels.shared.open != .notices { unread += new.filter { $0.date.timeIntervalSinceNow > -60 }.count }
+        let fresh = new.filter { $0.date.timeIntervalSinceNow > -60 }
+        if Panels.shared.open != .notices {
+            unread += fresh.count
+            if let newest = fresh.max(by: { $0.date < $1.date }) { NotchIsland.shared.flash(.notice(newest)) }
+        }
     }
 
     func seen() { if unread != 0 { unread = 0 } }
