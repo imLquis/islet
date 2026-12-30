@@ -1,22 +1,140 @@
 import SwiftUI
 
-/// At a glance: time and load, the next event, and a timer. It opens from the middle of the
-/// bar, where moments come out too. Music, the month and the day's events have their own panels.
+/// Opens from the middle of the bar, where moments come out too. Two pages: at a glance (time
+/// and load, the next event), and the timer with the Mac's reminders. It always opens at a glance.
+/// Music, the month and the day's events have their own panels.
 struct DashboardPanel: View {
+    enum Page: CaseIterable {
+        case glance, todo
+        var symbol: String { self == .glance ? "square.grid.2x2" : "checklist" }
+        var name: String { self == .glance ? "Overview" : "Timer & Reminders" }
+    }
+    @State private var page = Page.glance
+
     var body: some View {
-        let line = Theme.shared.border
+        VStack(spacing: 14) {
+            HStack(spacing: 4) {
+                ForEach(Page.allCases, id: \.self) { Tab(page: $0, selected: $page) }
+                Spacer()
+            }
+            switch page {
+            case .glance: Glance()
+            case .todo: Todo()
+            }
+        }
+        .padding(18)
+        .frame(width: 440)
+    }
+}
+
+private struct Tab: View {
+    let page: DashboardPanel.Page
+    @Binding var selected: DashboardPanel.Page
+    @State private var hovering = false
+
+    var body: some View {
+        let theme = Theme.shared, on = page == selected
+        Button { withAnimation(Style.motion) { selected = page } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: page.symbol).font(.system(size: 11, weight: .semibold))
+                Text(page.name).font(Style.font(Style.small, .bold))
+                if page == .todo, Countdown.shared.active { Circle().fill(theme.yellow).frame(width: 5, height: 5) } // a timer runs
+            }
+            .foregroundStyle(on ? theme.bright : theme.dim)
+            .padding(.horizontal, 10).frame(height: 26)
+            .background(theme.raised.opacity(on ? 0.45 : hovering ? 0.2 : 0), in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
+private struct Line: View {
+    var body: some View { Rectangle().fill(Theme.shared.border).frame(height: 1) }
+}
+
+/// Time and load, the next event; and a running timer
+private struct Glance: View {
+    var body: some View {
         VStack(spacing: 12) {
             HStack(alignment: .center) {
                 DashTime()
                 Spacer(minLength: 16)
                 DashMeters()
             }
-            if let event = Agenda.shared.current { Rectangle().fill(line).frame(height: 1); DashEvent(event: event) }
-            Rectangle().fill(line).frame(height: 1)
-            DashTimer()
+            if let event = Agenda.shared.current { Line(); DashEvent(event: event) }
+            if Countdown.shared.active { Line(); DashTimer() }
         }
-        .padding(16)
-        .frame(width: 400)
+    }
+}
+
+/// The timer, and the reminders still open
+private struct Todo: View {
+    static let shown = 8
+
+    var body: some View {
+        let reminders = Reminders.shared, theme = Theme.shared
+        VStack(spacing: 10) {
+            DashTimer()
+            Line()
+            HStack {
+                Text("Reminders").font(Style.font(Style.small)).foregroundStyle(theme.dim)
+                Spacer()
+                Button { Panels.shared.close(); reminders.open() } label: {
+                    Text(reminders.denied ? "Allow" : "Open").font(Style.font(Style.small, .bold)).foregroundStyle(theme.text)
+                }
+                .buttonStyle(.plain)
+            }
+            if reminders.denied {
+                Text("islet may not read your reminders").font(Style.font(Style.body)).foregroundStyle(theme.dim)
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: Style.row)
+            } else if reminders.items.isEmpty {
+                Text("Nothing to do").font(Style.font(Style.body)).foregroundStyle(theme.dim)
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: Style.row)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(reminders.items.prefix(Self.shown)) { ReminderRow(item: $0) }
+                    if reminders.items.count > Self.shown {
+                        Text("and \(reminders.items.count - Self.shown) more").font(Style.font(Style.small)).foregroundStyle(theme.dim)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 28).frame(height: 24)
+                    }
+                }
+            }
+        }
+        .onAppear { reminders.show() }
+    }
+}
+
+/// A click on the circle ticks it off; on the rest, opens Reminders
+private struct ReminderRow: View {
+    let item: ReminderItem
+    @State private var hovering = false
+
+    var body: some View {
+        let theme = Theme.shared, when = Reminders.when(item)
+        HStack(spacing: 10) {
+            Button { Reminders.shared.complete(item) } label: {
+                ZStack {
+                    Circle().strokeBorder(item.color, lineWidth: 1.5)
+                    if hovering { Circle().fill(item.color.opacity(0.5)).padding(3.5) }
+                }
+                .frame(width: 16, height: 16).contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            Button { Panels.shared.close(); Reminders.shared.open() } label: {
+                HStack {
+                    Text(item.title).foregroundStyle(theme.bright).lineLimit(1)
+                    Spacer(minLength: 8)
+                    if let when { Text(when).foregroundStyle(when == "overdue" ? theme.red : theme.dim) }
+                }
+                .font(Style.font(Style.body)).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(height: 28)
+        .transition(.opacity)
     }
 }
 
