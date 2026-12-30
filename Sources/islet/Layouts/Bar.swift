@@ -7,6 +7,12 @@ import SwiftUI
     let side: Side // that the bar is on
     var anchors: [PanelKind: CGRect] = [:] // in the bar window, from its top left
     var spaces: [String: CGRect] = [:] // the workspaces, the same way
+    /// Along the top of a screen with a notch: how wide it is. The middle of the bar is there.
+    var notch: CGFloat? {
+        guard side == .top, screen.safeAreaInsets.top > 0, let left = screen.auxiliaryTopLeftArea,
+              let right = screen.auxiliaryTopRightArea else { return nil }
+        return right.minX - left.maxX
+    }
     private(set) var windows: [NSWindow] = []
     private var main: NSWindow? // the one with the widgets
 
@@ -44,7 +50,6 @@ import SwiftUI
             strip.level = .statusBar // above the windows
             strip.ignoresMouseEvents = false // else an invisible window gets none
         }
-        if Settings.shared.config.island { addIsland() }
         restack()
     }
 
@@ -54,24 +59,6 @@ import SwiftUI
     func restack() {
         let level: NSWindow.Level = covered ? NSWindow.Level(-20) : .floating
         for window in windows where window.level != .statusBar && window.level != level { window.level = level }
-    }
-
-    /// At the top middle: at the notch, if the screen has one and the bar is not along the top;
-    /// else out of the border or bar there, or floating, below the bar if it is there
-    private func addIsland() {
-        let f = screen.frame, size = IslandStage.size
-        var attach = IslandStage.Attach.none, top: CGFloat = side == .top ? Self.depth(layout, side, on: screen) + 6 : 6
-        if side != .top, screen.safeAreaInsets.top > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-            attach = .notch(CGSize(width: right.minX - left.maxX, height: screen.safeAreaInsets.top))
-            top = 0
-        } else if layout == .frame || layout == .full && side == .top {
-            attach = .border
-            top = layout == .frame ? Self.insets(side, on: screen).top : Self.depth(layout, side, on: screen)
-        }
-        let frame = NSRect(x: (f.midX - size.width / 2).rounded(), y: f.maxY - size.height, width: size.width, height: size.height)
-        let window = add(frame, IslandStage(screen: screen.uuid, attach: attach, top: top, edge: side != .top, frame: frame))
-        window.level = .statusBar // over the menu bar, where the notch is
-        window.identifier = NSUserInterfaceItemIdentifier("island")
     }
 
     /// A band along one edge of the screen
@@ -105,7 +92,7 @@ import SwiftUI
 
     /// Frame: how thick it is on each edge. Along the top it is at least as high as the notch.
     static func insets(_ side: Side, on screen: NSScreen?) -> NSEdgeInsets {
-        var inset = NSEdgeInsets(top: Style.border, left: Style.border, bottom: Style.border, right: Style.border)
+        var inset = NSEdgeInsets(top: Style.frame, left: Style.frame, bottom: Style.frame, right: Style.frame)
         switch side {
         case .left: inset.left = Style.barWidth
         case .right: inset.right = Style.barWidth
@@ -170,7 +157,7 @@ import SwiftUI
     /// The widget's place on the screen
     func anchor(_ kind: PanelKind) -> NSRect? {
         guard let main else { return nil }
-        let box = kind == .workspace ? Panels.shared.space.flatMap { spaces[$0] } : anchors[kind]
+        let box = kind == .workspace ? Panels.shared.space.flatMap { spaces[$0] } : anchors[kind == .moment ? .dashboard : kind]
         return box.map { NSRect(x: main.frame.minX + $0.minX, y: main.frame.maxY - $0.maxY, width: $0.width, height: $0.height) }
     }
 

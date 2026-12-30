@@ -81,7 +81,7 @@ struct Notice: Identifiable, Equatable {
         let fresh = new.filter { $0.date.timeIntervalSinceNow > -60 }
         if Panels.shared.open != .notices {
             unread += fresh.count
-            if let newest = fresh.max(by: { $0.date < $1.date }) { NotchIsland.shared.flash(.notice(newest)) }
+            if let newest = fresh.max(by: { $0.date < $1.date }) { Moments.shared.show(.notice(newest)) }
         }
     }
 

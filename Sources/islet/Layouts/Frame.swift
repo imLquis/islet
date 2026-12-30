@@ -5,7 +5,7 @@ struct FrameBar: View {
     let bar: Bar
     var body: some View {
         BarWidgets(bar: bar)
-            .padding(bar.side.vertical ? .vertical : .horizontal, Style.border + 4)
+            .padding(bar.side.vertical ? .vertical : .horizontal, Style.frame + 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

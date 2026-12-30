@@ -35,7 +35,7 @@ import SwiftUI
             }
             return event
         }
-        WindowManager.shared.focusChanged = { Panels.shared.close(); NotchIsland.shared.close() }
+        WindowManager.shared.focusChanged = { Panels.shared.close() }
     }
 
     /// A click on a widget. The first one keeps its panel open, the next one closes it; but not
@@ -63,6 +63,12 @@ import SwiftUI
             show(kind, on: bar, space: space)
             closeWhenLeft()
         }
+    }
+
+    /// A moment, out of the middle of the bar, unless another panel is open
+    func moment(on bar: Bar) {
+        guard open == nil || open == .moment && self.bar !== bar else { return }
+        show(.moment, on: bar)
     }
 
     /// Opened by the mouse at the edge of the screen
@@ -126,7 +132,6 @@ import SwiftUI
         }
         close()
         self.space = space
-        NotchIsland.shared.close()
         self.bar = bar
         open = kind
         changed = Date()

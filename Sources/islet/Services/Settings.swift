@@ -17,7 +17,8 @@ struct Config: Codable {
     var font = "BlexMono Nerd Font Mono"
     /// Let the layout set OmniWM's outer gaps (the lines marked "-- islet" in its settings)
     var manageGaps = true
-    /// The island at the top middle, in place of the volume and brightness display
+    /// Moments (volume, notifications, the timer ringing) out of the middle of the bar, in place
+    /// of the small volume and brightness display
     var island = true
     /// More switches for the control center, next to the ones it always has
     var switches: [CustomSwitch] = []
