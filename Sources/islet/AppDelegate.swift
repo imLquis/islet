@@ -58,6 +58,8 @@ let channel = Notification.Name("islet.command")
         case "position": // of the monitor with the mouse
             let mouse = NSEvent.mouseLocation, here = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.screens.first
             if let side = Side(rawValue: words[1]) { Settings.shared.set(side: side, on: words.last == "all" ? nil : here) }
+        case "toggle" where words[1] == "dashboard" && Settings.shared.config.island:
+            NotchIsland.shared.toggle()
         case "toggle":
             if let kind = PanelKind(rawValue: words[1]), let bar = bars.first { Panels.shared.toggle(kind, on: bar) }
         case "island": NotchIsland.shared.toggle()

@@ -28,7 +28,8 @@ the bar in `full` along the top), else as a small floating pill. It shows one th
 first a volume or brightness change, a new notification (a click opens the app) or the timer
 ringing, then the running timer, the music playing, or an event in the next 15 minutes. A second
 one waits as a dot beside it. Rest the mouse on it, or on the middle of the top edge, to open it:
-music controls, the next event, and a timer to start with one click. A click keeps it open.
+it holds the dashboard (time, load, music, the next event) and a timer to start with one click,
+so the dashboard button leaves the bar. A click keeps it open.
 
 Rest the mouse on the middle of the bottom edge to open the music, of the left edge for the
 sound, or of the right edge for the notifications (but not on the bar's own edge). They open

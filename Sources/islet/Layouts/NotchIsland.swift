@@ -150,7 +150,7 @@ import SwiftUI
 
 /// The island's window on one screen: transparent where the island is not, so clicks go through
 struct IslandStage: View {
-    static let size = CGSize(width: 520, height: 340)
+    static let size = CGSize(width: 560, height: 400) // room for the open island
     /// What it grows out of
     enum Attach { case notch(CGSize), border, none }
     let screen: String
@@ -328,8 +328,7 @@ private struct IslandCompact: View {
                     .foregroundStyle(countdown.running ? theme.yellow : theme.dim)
             }
         case .live(.music, _):
-            Image(systemName: "waveform").font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.text)
-                .symbolEffect(.variableColor.iterative, options: .repeating)
+            PlayingBars(playing: Music.shared.playing, color: Music.shared.tint ?? theme.text).frame(width: 20, height: 14)
         case .live(.event, _):
             if let event = NotchIsland.shared.soon {
                 let minutes = Int((event.start.timeIntervalSince(Clock.shared.now) / 60).rounded(.up))
@@ -382,20 +381,68 @@ private struct NoticeMoment: View {
     }
 }
 
-/// Open: music, the next event and the timer
+/// Open: the dashboard, small: time and load, music, the next event, and the timer. Flat on the
+/// island's own colour, parted by thin lines.
 private struct IslandOpen: View {
     let notch: CGSize?
 
     var body: some View {
-        let music = Music.shared
+        let music = Music.shared, line = Theme.shared.border
         VStack(spacing: 12) {
-            if music.song != nil { IslandMusic() }
-            if let event = Agenda.shared.current { IslandEvent(event: event) }
+            HStack(alignment: .center) {
+                IslandTime()
+                Spacer(minLength: 16)
+                IslandMeters()
+            }
+            if music.song != nil { Rectangle().fill(line).frame(height: 1); IslandMusic() }
+            if let event = Agenda.shared.current { Rectangle().fill(line).frame(height: 1); IslandEvent(event: event) }
+            Rectangle().fill(line).frame(height: 1)
             IslandTimer()
         }
-        .padding(.horizontal, 16).padding(.bottom, 14)
-        .padding(.top, (notch?.height ?? 4) + 10)
-        .frame(width: 380)
+        .padding(.horizontal, 16).padding(.bottom, 12)
+        .padding(.top, (notch?.height ?? 0) + 12)
+        .frame(width: 400)
+    }
+}
+
+private struct IslandTime: View {
+    var body: some View {
+        let now = Clock.shared.now, theme = Theme.shared
+        VStack(alignment: .leading, spacing: 1) {
+            Text(now.clock).font(Style.font(28, .bold)).foregroundStyle(theme.bright)
+            Text(now.day).font(Style.font(Style.small)).foregroundStyle(theme.dim)
+        }
+    }
+}
+
+/// Measured every two seconds, and only while the island is open
+private struct IslandMeters: View {
+    @State private var load = Load()
+
+    var body: some View {
+        VStack(spacing: 6) {
+            meter("CPU", load.cpu)
+            meter("RAM", load.memory)
+            meter("SSD", load.disk)
+        }
+        .frame(width: 130)
+        .task {
+            load.measure()
+            try? await Task.sleep(for: .milliseconds(300)) // CPU needs two readings
+            while !Task.isCancelled {
+                load.measure()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private func meter(_ name: String, _ value: Double) -> some View {
+        let theme = Theme.shared
+        return HStack(spacing: 8) {
+            Text(name).font(Style.font(10)).foregroundStyle(theme.dim).frame(width: 26, alignment: .leading)
+            LevelLine(value: value, color: value > 0.9 ? theme.red : theme.text)
+            Text("\(Int((value * 100).rounded()))").font(Style.font(10)).foregroundStyle(theme.text).frame(width: 22, alignment: .trailing)
+        }
     }
 }
 
@@ -430,7 +477,7 @@ private struct IslandEvent: View {
     let event: AgendaEvent
     var body: some View {
         let theme = Theme.shared, agenda = Agenda.shared
-        RowButton { NotchIsland.shared.close(); agenda.open(event) } label: {
+        Button { NotchIsland.shared.close(); agenda.open(event) } label: {
             HStack(spacing: 10) {
                 Circle().fill(event.color).frame(width: 8, height: 8)
                 Text(event.title).foregroundStyle(theme.bright).lineLimit(1)
@@ -438,12 +485,13 @@ private struct IslandEvent: View {
                 Text(event.link != nil && event.start.timeIntervalSince(Clock.shared.now) < 15 * 60 ? "Join" : agenda.when(event))
                     .foregroundStyle(event.link != nil ? theme.yellow : theme.dim)
             }
-            .font(Style.font(Style.body))
+            .font(Style.font(Style.body)).contentShape(.rect)
         }
+        .buttonStyle(.plain)
     }
 }
 
-private struct IslandTimer: View {
+struct IslandTimer: View {
     static let presets = [1, 5, 10, 25, 45]
 
     var body: some View {
@@ -486,5 +534,63 @@ private struct Chip: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+    }
+}
+
+/// Music playing: bars that bounce unevenly, like sound, in the cover's colour. Flat while paused.
+/// Core Animation moves them, outside islet, so they cost islet nothing while they play.
+struct PlayingBars: NSViewRepresentable {
+    let playing: Bool
+    let color: Color
+    /// Each bar's heights in turn, as parts of the full height, and how long one round takes
+    private static let bars: [(levels: [Double], seconds: Double)] = [
+        ([0.35, 0.9, 0.5, 1.0, 0.3, 0.75, 0.35], 1.3),
+        ([0.8, 0.3, 1.0, 0.45, 0.85, 0.25, 0.8], 1.1),
+        ([0.5, 1.0, 0.3, 0.7, 0.95, 0.4, 0.5], 1.5),
+        ([0.3, 0.6, 0.85, 0.35, 0.7, 1.0, 0.3], 1.2),
+    ]
+    private static let width: CGFloat = 3, gap: CGFloat = 2.5, height: CGFloat = 14
+
+    final class Bars: NSView {
+        override var intrinsicContentSize: NSSize {
+            NSSize(width: CGFloat(PlayingBars.bars.count) * (PlayingBars.width + PlayingBars.gap) - PlayingBars.gap, height: PlayingBars.height)
+        }
+        override var isFlipped: Bool { true }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: Bars, context: Context) -> CGSize? { nsView.intrinsicContentSize }
+
+    func makeNSView(context: Context) -> Bars {
+        let view = Bars()
+        view.wantsLayer = true
+        for i in Self.bars.indices {
+            let bar = CALayer()
+            bar.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            bar.cornerRadius = Self.width / 2
+            bar.frame = CGRect(x: CGFloat(i) * (Self.width + Self.gap), y: 0, width: Self.width, height: Self.height)
+            view.layer?.addSublayer(bar)
+        }
+        return view
+    }
+
+    func updateNSView(_ view: Bars, context: Context) {
+        let color = NSColor(color).cgColor
+        for (i, bar) in (view.layer?.sublayers ?? []).enumerated() {
+            bar.backgroundColor = color
+            let rest = 0.2
+            if playing, bar.animation(forKey: "bounce") == nil {
+                let spec = Self.bars[i], bounce = CAKeyframeAnimation(keyPath: "transform.scale.y")
+                bounce.values = spec.levels
+                bounce.duration = spec.seconds
+                bounce.calculationMode = .cubic
+                bounce.repeatCount = .infinity
+                bounce.timeOffset = Double(i) * 0.37
+                bar.transform = CATransform3DMakeScale(1, rest, 1)
+                bar.add(bounce, forKey: "bounce")
+            } else if !playing {
+                bar.removeAnimation(forKey: "bounce")
+                bar.transform = CATransform3DMakeScale(1, rest, 1)
+            }
+        }
     }
 }

@@ -9,6 +9,7 @@ struct Song: Equatable { var title, artist, album: String; var length: Double }
     private(set) var song: Song? // nil: stopped or closed
     private(set) var playing = false
     private(set) var cover: NSImage?
+    private(set) var tint: Color? // the cover's colour, made bright enough to see on dark
     /// Where the song was, and when. While it plays, the rest is arithmetic.
     private var position = 0.0
     private var positionDate = Date()
@@ -81,18 +82,18 @@ struct Song: Equatable { var title, artist, album: String; var length: Double }
         if new?.title != song?.title || new?.artist != song?.artist { position = 0; positionDate = .now }
         song = new
         coverTask?.cancel()
-        guard new != nil else { cover = nil; return }
+        guard new != nil else { cover = nil; tint = nil; return }
         coverTask = Task {
             // Streamed songs can get their cover a moment later: try twice
             for wait in [100, 2000] {
                 try? await Task.sleep(for: .milliseconds(wait))
                 guard !Task.isCancelled else { return }
                 if let image = await Self.fetchCover() {
-                    if !Task.isCancelled { cover = image }
+                    if !Task.isCancelled { cover = image; tint = Self.tint(of: image) }
                     return
                 }
             }
-            if !Task.isCancelled { cover = nil }
+            if !Task.isCancelled { cover = nil; tint = nil }
         }
     }
 
@@ -116,6 +117,25 @@ struct Song: Equatable { var title, artist, album: String; var length: Double }
             set(Song(title: fields[1], artist: fields[2], album: fields[3], length: (Double(fields[4]) ?? 0) / 1000), playing: fields[0] == "playing")
             askPosition()
         }
+    }
+
+    /// Its most colourful part counts most, so that a red cover on black gives red, not grey
+    private static func tint(of image: NSImage) -> Color? {
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let context = CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        context.interpolationQuality = .medium
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: 8, height: 8))
+        var sum = (r: 0.0, g: 0.0, b: 0.0, w: 0.0)
+        for i in 0 ..< 64 {
+            let r = Double(data[i * 4]) / 255, g = Double(data[i * 4 + 1]) / 255, b = Double(data[i * 4 + 2]) / 255
+            let weight = 0.05 + (max(r, g, b) - min(r, g, b)) // how colourful
+            sum = (sum.r + r * weight, sum.g + g * weight, sum.b + b * weight, sum.w + weight)
+        }
+        let color = NSColor(srgbRed: sum.r / sum.w, green: sum.g / sum.w, blue: sum.b / sum.w, alpha: 1)
+        return Color(nsColor: NSColor(hue: color.hueComponent, saturation: min(color.saturationComponent * 1.2, 0.85),
+                                      brightness: max(color.brightnessComponent, 0.85), alpha: 1))
     }
 
     private nonisolated static func fetchCover() async -> NSImage? {
