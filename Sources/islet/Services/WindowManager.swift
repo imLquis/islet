@@ -28,6 +28,8 @@ struct PopupApp: Identifiable, Equatable {
     private(set) var frontApp = ""
     /// Called when the workspace or window in front changes: closes an open panel
     @ObservationIgnored var focusChanged: () -> Void = {}
+    /// Called when the windows have been asked for again
+    @ObservationIgnored var updated: () -> Void = {}
 
     /// What the bar shows: workspaces with windows, and the focused one
     var shown: [Workspace] { workspaces.filter { !$0.apps.isEmpty || $0.id == focused } }
@@ -152,6 +154,7 @@ struct PopupApp: Identifiable, Equatable {
             if list != self.windows { self.windows = list }
             if new != workspaces { workspaces = new }
             if let current = spaces.first(where: { $0.isFocused == true })?.rawName, current != focused { focused = current }
+            updated()
         }
     }
 

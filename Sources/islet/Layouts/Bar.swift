@@ -44,6 +44,15 @@ import SwiftUI
             strip.ignoresMouseEvents = false // else an invisible window gets none
         }
         if Settings.shared.config.island { addIsland() }
+        restack()
+    }
+
+    /// Above the windows, so that nothing macOS draws for them (their shadows, the hidden menu
+    /// bar) tints it, and it has the same colour as its panels. Below them while an app fills
+    /// the whole screen, such as a game or a film.
+    func restack() {
+        let level: NSWindow.Level = covered ? NSWindow.Level(-20) : .floating
+        for window in windows where window.level != .statusBar && window.level != level { window.level = level }
     }
 
     /// At the top middle: at the notch, if the screen has one and the bar is not along the top;

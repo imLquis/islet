@@ -14,7 +14,8 @@ happens, and about 30 MB of memory.
 - `full`: a flat bar from end to end, which panels grow out of
 - `frame`: a slim bar and a thin border around the screen, which panels grow out of
 
-The bar of each can be on any side of the screen, set for each monitor.
+The bar of each can be on any side of the screen, set for each monitor. It stays above the
+windows, so it keeps its colour, and steps below an app that fills the whole screen.
 
 **In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic and volume, battery,
 clock with the next event, notifications. Rest the mouse on one and its panel opens right there;

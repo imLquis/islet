@@ -12,6 +12,14 @@ let channel = Notification.Name("islet.command")
         Battery.shared.start(); Agenda.shared.start(); Music.shared.start()
         Brightness.shared.start(); Switches.shared.start(); MediaKeys.shared.start(); Notices.shared.start()
         Settings.shared.changed = { [weak self] in self?.rebuild() }
+        // An app may come to fill the screen, or stop: the bars go below it, or back above
+        WindowManager.shared.updated = { [weak self] in self?.bars.forEach { $0.restack() } }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(600)) // until its window is in place
+                self?.bars.forEach { $0.restack() }
+            }
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuild(force: true) }
         }
