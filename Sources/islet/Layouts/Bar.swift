@@ -54,12 +54,16 @@ import SwiftUI
     }
 
     /// Above the windows, so that nothing macOS draws for them (their shadows, the hidden menu
-    /// bar) tints it, and it has the same colour as its panels. Below them while an app fills
-    /// the whole screen, such as a game or a film.
+    /// bar) tints it, and it has the same colour as its panels. Along the top, above the menu bar
+    /// too: when it hides, it slides down at the top edge, and would cover the bar. Below the
+    /// windows while an app fills the whole screen, such as a game or a film.
     func restack() {
-        let level: NSWindow.Level = covered ? NSWindow.Level(-20) : .floating
+        let level: NSWindow.Level = covered ? NSWindow.Level(-20) : side == .top ? Self.aboveMenuBar : .floating
         for window in windows where window.level != .statusBar && window.level != level { window.level = level }
     }
+
+    /// Above the menu bar and its icons, below menus and the panels
+    static let aboveMenuBar = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
 
     /// A band along one edge of the screen
     static func strip(_ side: Side, _ thick: CGFloat, on f: NSRect) -> NSRect {
