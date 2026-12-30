@@ -3,7 +3,7 @@ import SwiftUI
 
 // islet                     run the shell
 // islet layout [name|next]  switch the layout, or print it
-// islet position [left|top|bottom|right [all]]  move Frame's bar on the monitor with
+// islet position [left|top|bottom|right [all]]  move the bar on the monitor with
 //                           the mouse, or on all; or print where it is
 // islet toggle <panel>      open or close a panel on the main screen
 // islet snapshot <file>     draw the shell's windows into a PNG (needs no permission)

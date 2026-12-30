@@ -2,7 +2,7 @@ import AppKit
 
 enum LayoutKind: String, Codable, CaseIterable { case islands, capsule, full, frame }
 
-/// The edge of the screen that the Frame layout's bar is on
+/// The edge of the screen that the bar is on
 enum Side: String, Codable, CaseIterable {
     case left, top, bottom, right
     var vertical: Bool { self == .left || self == .right }
@@ -12,7 +12,7 @@ enum Side: String, Codable, CaseIterable {
 /// ~/.config/islet/config.json. Missing keys keep their defaults; edits apply at once.
 struct Config: Codable {
     var layout = LayoutKind.islands
-    /// Frame: where the bar is on monitors that have no side of their own
+    /// Where the bar is on monitors that have no side of their own
     var position = Side.left
     var font = "BlexMono Nerd Font Mono"
     /// Let the layout set OmniWM's outer gaps (the lines marked "-- islet" in its settings)

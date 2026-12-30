@@ -1,13 +1,18 @@
 import SwiftUI
 
-/// Floating islands along the top
+/// Floating islands along a side
 struct IslandsBar: View {
+    static let margin: CGFloat = 26 // from the ends of the screen
     let bar: Bar
     var body: some View {
-        HStack(spacing: 10) {
+        let side = bar.side, vertical = side.vertical
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             Island(.dashboard, bar: bar)
-            WorkspacesWidget(vertical: false)
-            if !WindowManager.shared.popups.isEmpty { Island(bar: bar) { PopupsWidget(vertical: false).padding(.horizontal, 2) } }
+            WorkspacesWidget(vertical: vertical)
+            if !WindowManager.shared.popups.isEmpty {
+                Island(bar: bar) { PopupsWidget(vertical: vertical).padding(vertical ? .vertical : .horizontal, 2) }
+            }
             Island(.app, bar: bar)
             Spacer(minLength: 0)
             Island(.music, bar: bar)
@@ -16,12 +21,12 @@ struct IslandsBar: View {
             Island(.clock, bar: bar)
             Island(.notices, .controls, .power, bar: bar)
         }
-        .padding(.horizontal, 26).padding(.top, 8)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(vertical ? .vertical : .horizontal, Self.margin).padding(side.edges, Style.border)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side.alignment)
     }
 }
 
-/// One rounded island. The panels of its widgets open centred under the whole island.
+/// One rounded island. The panels of its widgets hang from the whole island.
 private struct Island<Content: View>: View {
     let kinds: [PanelKind]
     let bar: Bar
@@ -31,21 +36,40 @@ private struct Island<Content: View>: View {
 
     var body: some View {
         if kinds.isEmpty || kinds.contains(where: \.available) {
-            let theme = Theme.shared, open = Panels.shared.bar === bar && Panels.shared.open.map(kinds.contains) == true
+            let theme = Theme.shared, side = bar.side, state = Panels.shared.state
+            let open = Panels.shared.bar === bar && Panels.shared.open.map(kinds.contains) == true
+            let joined = state.bar === bar && !state.pushed && state.joined && kinds.contains(state.kind)
+            let square: CGFloat = joined && state.visible ? 1 : 0
             content
-                .frame(height: Style.islandHeight)
+                .frame(width: side.vertical ? Style.islandHeight : nil, height: side.vertical ? nil : Style.islandHeight)
                 .background {
-                    RoundedRectangle(cornerRadius: Style.islandRadius).fill(theme.surface.opacity(0.9)).strokeBorder(open ? theme.dim : theme.border)
+                    SourceShape(edge: side, radius: Style.islandRadius, square: square).fill(theme.surface.opacity(0.9))
+                        .overlay {
+                            SourceShape(edge: side, radius: Style.islandRadius, square: square, from: -1e5,
+                                        to: 1e5, outline: true, open: joined)
+                                .stroke(open && !joined ? theme.dim : theme.border)
+                        }
                 }
                 .modifier(Anchor(kinds: kinds, bar: bar))
         }
     }
 }
 
-extension Island where Content == HStack<ForEach<[PanelKind], PanelKind, PanelButton>> {
+extension Island where Content == IslandButtons {
     init(_ kinds: PanelKind..., bar: Bar) {
         self.kinds = kinds
         self.bar = bar
-        content = HStack(spacing: kinds.count > 1 ? -12 : 0) { ForEach(kinds, id: \.self) { PanelButton(kind: $0, bar: bar, vertical: false) } }
+        content = IslandButtons(kinds: kinds, bar: bar)
+    }
+}
+
+/// The widgets of one island, close together
+private struct IslandButtons: View {
+    let kinds: [PanelKind]
+    let bar: Bar
+    var body: some View {
+        let vertical = bar.side.vertical, close = kinds.count > 1
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: close ? -6 : 0)) : AnyLayout(HStackLayout(spacing: close ? -12 : 0))
+        layout { ForEach(kinds, id: \.self) { PanelButton(kind: $0, bar: bar, vertical: vertical) } }
     }
 }

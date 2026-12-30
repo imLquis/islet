@@ -9,10 +9,12 @@ happens, and about 30 MB of memory.
 
 **Layouts**
 
-- `islands`: separate floating islands along the top
-- `capsule`: one floating, round bar along the top
-- `full`: a flat bar from edge to edge, which panels grow out of
-- `frame`: a slim bar on any side and a thin border around the screen
+- `islands`: separate floating islands; a panel hangs from its island
+- `capsule`: one floating, round bar, which panels grow out of
+- `full`: a flat bar from end to end, which panels grow out of
+- `frame`: a slim bar and a thin border around the screen, which panels grow out of
+
+The bar of each can be on any side of the screen, set for each monitor.
 
 **In the bar:** workspaces, pop-up apps, the app in front, Apple Music, mic and volume, battery,
 clock with the next event, notifications. Rest the mouse on one and its panel opens right there;
@@ -21,9 +23,9 @@ anywhere on the panel to keep it open, marked by a line next to the widget; clic
 again or elsewhere to close it. There are also a dashboard, a control center, a power menu, and
 a display for volume and brightness changes.
 
-In `frame`, rest the mouse on the middle of the bottom edge to open the music, of the left
-edge for the sound, or of the right edge for the notifications. They open where the mouse is
-and close when it leaves.
+Rest the mouse on the middle of the bottom edge to open the music, of the left edge for the
+sound, or of the right edge for the notifications (but not on the bar's own edge). They open
+where the mouse is and close when it leaves.
 
 **In the control center:** Wi-Fi, Bluetooth and sound output (the icon switches, the row unfolds
 the list), and your switches. macOS shows Wi-Fi names only to apps that may use Location, so
@@ -63,7 +65,7 @@ its place. To start islet at login, and for the other commands:
 alias islet=~/islet/build/Islet.app/Contents/MacOS/islet
 islet login on
 islet layout next         # or: islands, capsule, full, frame
-islet position top        # frame: or left, bottom, right; add "all" for all monitors
+islet position top        # or left, bottom, right; add "all" for all monitors
 islet toggle dashboard    # or: controls, power, app, music, volume, battery, clock, notices
 islet quit
 ```
@@ -98,8 +100,9 @@ from build to build. Without one, it asks again after each build.
 }
 ```
 
-- `position` is where the bar of `frame` is on monitors without a side of their own. `islet
-  position` and the control center set the side of one monitor, which is kept out of this file.
+- `position` is where the bar is on monitors without a side of their own, in every layout.
+  `islet position` and the control center set the side of one monitor, which is kept out of
+  this file.
 - `manageGaps` lets each layout set OmniWM's outer gaps. For that, mark the four lines in
   `~/.config/omniwm/settings.luau` like this: `top = 48, -- islet`
   For a different side per monitor, also add this line after `gaps`:

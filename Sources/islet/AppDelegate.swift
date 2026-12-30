@@ -29,7 +29,7 @@ let channel = Notification.Name("islet.command")
 
     private func rebuild(force: Bool = false) {
         let layout = Settings.shared.config.layout
-        let sides = NSScreen.screens.map { layout == .frame ? Settings.shared.side(of: $0) : .top }
+        let sides = NSScreen.screens.map { Settings.shared.side(of: $0) }
         if Settings.shared.config.manageGaps { Bar.applyGaps() } // may differ though no bar moves
         guard force || bars.first?.layout != layout || bars.map(\.side) != sides else { return }
         let open = Panels.shared.open, screen = Panels.shared.bar?.screen

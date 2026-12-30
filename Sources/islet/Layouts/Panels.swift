@@ -14,7 +14,7 @@ import SwiftUI
     /// As big as the space next to the bar, so that the panel can move in it. Where it is empty,
     /// clicks go to the windows below.
     @ObservationIgnored private(set) var window: ShellWindow?
-    @ObservationIgnored private var state = PanelState()
+    private(set) var state = PanelState() // islands and the capsule open where it joins them
     @ObservationIgnored private var clicks: Any?
     @ObservationIgnored private var ownClicks: Any?
     @ObservationIgnored private var waiting: Task<Void, Never>? // until the mouse has rested on a widget
@@ -105,9 +105,10 @@ import SwiftUI
         kept = false
         guard let old = window else { return }
         window = nil
-        guard animated else { return old.orderOut(nil) }
+        let state = state
+        guard animated else { state.joined = false; return old.orderOut(nil) }
         old.ignoresMouseEvents = true
-        withAnimation(Style.motion) { state.visible = false } completion: { old.orderOut(nil) }
+        withAnimation(Style.motion) { state.visible = false } completion: { old.orderOut(nil); state.joined = false }
     }
 
     private func show(_ kind: PanelKind, on bar: Bar, pushed edge: Side? = nil) {
@@ -127,9 +128,15 @@ import SwiftUI
         state.kind = kind
         state.edge = edge ?? bar.side
         state.pushed = edge != nil
-        state.attached = bar.layout == .frame || bar.layout == .full
+        state.bar = bar
+        state.joined = true
+        switch bar.layout {
+        case .frame, .full: state.look = .flat
+        case .capsule: state.look = .outlined; state.fill = 0.95
+        case .islands: state.look = edge == nil ? .neck : .outlined; state.fill = 0.9
+        }
         self.state = state
-        let window = ShellWindow(frame: bar.space(below: kind), view: PanelStage(state: state) { [weak self] kind, size in
+        let window = ShellWindow(frame: bar.space, view: PanelStage(state: state) { [weak self] kind, size in
             if self?.state === state, state.kind == kind { self?.place(size) }
         })
         window.level = .popUpMenu
@@ -140,20 +147,39 @@ import SwiftUI
     /// The panel's size is known, or has changed
     private func place(_ size: CGSize) {
         guard let window, let bar, let open, let anchor = bar.anchor(open) else { return }
-        let space = window.frame, vertical = state.edge.vertical
-        let length = vertical ? space.height : space.width, long = vertical ? size.height : size.width
-        let middle = state.pushed ? length / 2 : vertical ? space.maxY - anchor.midY : anchor.midX - space.minX
+        let space = window.frame, vertical = state.edge.vertical, neck = state.look == .neck
+        let length = vertical ? space.height : space.width
+        // Along the edge, from the top or left of the space
+        let source = vertical ? (space.maxY - anchor.maxY, space.maxY - anchor.minY) : (anchor.minX - space.minX, anchor.maxX - space.minX)
+        // Islands: the panel reaches past its island on both sides, for the neck to flow into it
+        var long = vertical ? size.height : size.width
+        if neck { long = max(long, source.1 - source.0 + 2 * NeckShape.room) }
+        let middle = state.pushed ? length / 2 : (source.0 + source.1) / 2
         var start = (middle - long / 2).rounded(), corner: Side.Corner?
-        if bar.layout == .frame {
+        switch bar.layout {
+        case .frame:
             // Too close to a corner for its flare: into the corner
             let room = 2 * AttachedShape.flare
             if start < room { start = 0; corner = .start } else if start + long > length - room { start = length - long; corner = .end }
-        } else {
-            let margin: CGFloat = switch bar.layout { case .islands: 26; case .capsule: Style.gap; default: AttachedShape.flare }
+        default:
+            let margin: CGFloat = switch bar.layout {
+            case .islands: IslandsBar.margin
+            case .capsule: Style.gap + Bar.thickness(bar.side) / 2 + AttachedShape.flare // where the capsule is straight
+            default: AttachedShape.flare
+            }
             start = max(min(start, length - margin - long), margin)
         }
-        let deep = switch state.edge { case .left, .top: 0.0; case .right: space.width - size.width; case .bottom: space.height - size.height }
-        let box = CGRect(origin: vertical ? CGPoint(x: deep, y: start) : CGPoint(x: start, y: deep), size: size)
+        if neck { // past the island by too little for the neck to flow out: in line with it
+            if start < source.0, start > source.0 - NeckShape.room { start = source.0 }
+            if start + long > source.1, start + long < source.1 + NeckShape.room { start = source.1 - long }
+        }
+        let across = vertical ? size.width : size.height
+        let deep = switch state.edge { case .left, .top: 0.0; case .right: space.width - across; case .bottom: space.height - across }
+        let box = vertical ? CGRect(x: deep, y: start, width: across, height: long) : CGRect(x: start, y: deep, width: long, height: across)
+        let screen = bar.screen.frame, offset = vertical ? screen.maxY - space.maxY : space.minX - screen.minX
+        let span = offset + start ... offset + start + long
+        let ends = PanelState.Ends(start: source.0 - start > 0 ? 1 : 0, end: start + long - source.1 > 0 ? 1 : 0,
+                                   before: source.0 - start, after: start + long - source.1)
         state.goal = box
         let state = state
         if !state.settled {
@@ -163,23 +189,34 @@ import SwiftUI
                 if !Task.isCancelled { state.settled = true }
             }
         }
-        guard !state.visible else { return withAnimation(Style.glide) { state.box = box; state.corner = corner } }
-        state.box = box
-        state.corner = corner
+        func move() { state.box = box; state.corner = corner; state.span = span; state.ends = ends }
+        guard !state.visible else { return withAnimation(Style.glide) { move() } }
+        move()
         DispatchQueue.main.async { if self.state === state, self.open != nil { withAnimation(Style.motion) { state.visible = true } } }
     }
 }
 
 @MainActor @Observable final class PanelState {
     var kind = PanelKind.dashboard
+    /// What it is drawn on. Flat: it grows out of the bar or border, the same colour. Outlined:
+    /// it grows out of the capsule or the edge, with an outline. Neck: it hangs from its island.
+    /// Card: it floats.
+    enum Look { case flat, outlined, neck, card }
+    /// Islands: how the panel meets its island at each end, as for NeckShape
+    struct Ends: Equatable { var start = 0.0, end = 0.0, before = 0.0, after = 0.0 }
+    @ObservationIgnored weak var bar: Bar?
     var visible = false // drives the animation
-    var attached = true // to the bar or border, or a floating card
-    var pushed = false // out of the border, not at a widget
+    var joined = false // shown, until it has slid back in
+    var look = Look.flat
+    var fill = 1.0 // its opacity
+    var pushed = false // out of the edge, not at a widget
     var edge = Side.top // that it grows out of
     var corner: Side.Corner? // that it sits in
     var box = CGRect.zero // in its window, from the top left
     var goal = CGRect.zero // where the box is moving to
     var settled = false // it has arrived there
+    var span: ClosedRange<CGFloat> = 0...0 // along the edge, from the top or left of the screen
+    var ends = Ends()
 }
 
 /// The space next to the bar with the panel in it
@@ -192,6 +229,7 @@ private struct PanelStage: View {
         PanelChrome(state: state) {
             ZStack {
                 kind.panel.fixedSize()
+                    .padding(state.edge.edges, state.look == .neck ? NeckShape.neck : 0) // the neck's place
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { resized(kind, $0) }
                     .id(kind)
                     .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.08))))
@@ -223,14 +261,19 @@ private struct PanelStage: View {
     }
 }
 
-/// What a panel is drawn on: a floating card, or a shape that slides out of the bar or border
+/// What a panel is drawn on: a floating card, or a shape that slides out of the bar, border,
+/// capsule, island or edge
 struct PanelChrome<Content: View>: View {
     let state: PanelState
     @ViewBuilder let content: Content
 
     var body: some View {
         let visible = state.visible, theme = Theme.shared
-        if state.attached {
+        if state.look == .card {
+            content
+                .background { RoundedRectangle(cornerRadius: Style.radius).fill(theme.surface.opacity(0.95)).strokeBorder(theme.border) }
+                .opacity(visible ? 1 : 0).offset(y: visible ? 0 : -8)
+        } else {
             let away: CGSize = switch state.edge {
             case .top: CGSize(width: 0, height: -1)
             case .bottom: CGSize(width: 0, height: 1)
@@ -238,15 +281,26 @@ struct PanelChrome<Content: View>: View {
             case .right: CGSize(width: 1, height: 0)
             }
             content
-                .background { AttachedShape(edge: state.edge, corner: state.corner).fill(theme.surface) }
+                .background { back }
                 .visualEffect { [visible, away] content, box in
                     content.offset(x: visible ? 0 : away.width * (box.size.width + AttachedShape.flare),
                                    y: visible ? 0 : away.height * (box.size.height + AttachedShape.flare))
                 }
-        } else {
-            content
-                .background { RoundedRectangle(cornerRadius: Style.radius).fill(theme.surface.opacity(0.95)).strokeBorder(theme.border) }
-                .opacity(visible ? 1 : 0).offset(y: visible ? 0 : -8)
+        }
+    }
+
+    @ViewBuilder private var back: some View {
+        let theme = Theme.shared, edge = state.edge, fill = theme.surface.opacity(state.fill)
+        switch state.look {
+        case .neck:
+            let ends = state.ends
+            NeckShape(edge: edge, start: ends.start, end: ends.end, before: ends.before, after: ends.after).fill(fill)
+                .overlay { NeckShape(edge: edge, start: ends.start, end: ends.end, before: ends.before, after: ends.after, outline: true).stroke(theme.border) }
+        case .outlined:
+            AttachedShape(edge: edge, corner: state.corner).fill(fill)
+                .overlay { AttachedShape(edge: edge, corner: state.corner, outline: true).stroke(theme.border) }
+        default:
+            AttachedShape(edge: edge, corner: state.corner).fill(fill)
         }
     }
 }

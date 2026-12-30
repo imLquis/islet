@@ -98,9 +98,7 @@ struct PanelButton: View {
 
 extension PanelButton {
     /// The side of the bar at the edge of the screen
-    private var mark: Alignment {
-        switch bar.side { case .left: .leading; case .right: .trailing; case .top: .top; case .bottom: .bottom }
-    }
+    private var mark: Alignment { bar.side.alignment }
 }
 
 /// Reports where a widget or island is, so that its panels can open there

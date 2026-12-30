@@ -6,7 +6,7 @@ struct WorkspacesWidget: View {
     private var wm: WindowManager { .shared }
 
     var body: some View {
-        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: onSurface ? 2 : 6))
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: onSurface ? 4 : 6)) : AnyLayout(HStackLayout(spacing: onSurface ? 2 : 6))
         layout {
             ForEach(wm.shown) { WorkspaceButton(space: $0, focused: $0.id == wm.focused, vertical: vertical) }
         }

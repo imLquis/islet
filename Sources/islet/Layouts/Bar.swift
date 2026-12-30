@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor final class Bar {
     let screen: NSScreen
     let layout: LayoutKind
-    let side: Side // Frame only; the others are along the top
+    let side: Side // that the bar is on
     var anchors: [PanelKind: CGRect] = [:] // in the bar window, from its top left
     private(set) var windows: [NSWindow] = []
     private var main: NSWindow? // the one with the widgets
@@ -12,14 +12,15 @@ import SwiftUI
     init(screen: NSScreen, layout: LayoutKind) {
         self.screen = screen
         self.layout = layout
-        side = layout == .frame ? Settings.shared.side(of: screen) : .top
+        side = Settings.shared.side(of: screen)
         let f = screen.frame
         switch layout {
         case .islands:
-            main = add(NSRect(x: f.minX, y: f.maxY - 40, width: f.width, height: 40), IslandsBar(bar: self))
+            main = add(Self.strip(side, Self.depth(layout, side) + 4, on: f), IslandsBar(bar: self))
         case .full, .capsule:
-            let height = Style.topBar + (layout == .capsule ? Style.border : 0)
-            main = add(NSRect(x: f.minX, y: f.maxY - height, width: f.width, height: height), TopBar(bar: self))
+            // The capsule's window is a little thicker, for its outline
+            let thick = Self.depth(layout, side) + (layout == .capsule ? 4 : 0)
+            main = add(Self.strip(side, thick, on: f), FullBar(bar: self))
         case .frame:
             // The border is made of four windows, not one as big as the screen: less memory,
             // and nothing in the way of clicks. Together they show one drawing.
@@ -35,17 +36,40 @@ import SwiftUI
                                  FramePiece(piece: piece, screen: f.size, inset: inset))
                 window.ignoresMouseEvents = true
             }
-            let place = switch side {
-            case .left: NSRect(x: f.minX, y: f.minY, width: inset.left, height: f.height)
-            case .right: NSRect(x: f.maxX - inset.right, y: f.minY, width: inset.right, height: f.height)
-            case .top: NSRect(x: f.minX, y: f.maxY - inset.top, width: f.width, height: inset.top)
-            case .bottom: NSRect(x: f.minX, y: f.minY, width: f.width, height: inset.bottom)
-            }
-            main = add(place, FrameBar(bar: self))
-            for (edge, kind, length) in EdgeStrip.panels where edge != side {
-                let strip = add(EdgeStrip.frame(edge, length, on: f), EdgeStrip(kind: kind, edge: edge, bar: self))
-                strip.level = .statusBar // above the windows
-                strip.ignoresMouseEvents = false // else an invisible window gets none
+            main = add(Self.strip(side, Self.depth(layout, side, on: screen), on: f), FrameBar(bar: self))
+        }
+        for (edge, kind, length) in EdgeStrip.panels where edge != side {
+            let strip = add(EdgeStrip.frame(edge, length, on: f), EdgeStrip(kind: kind, edge: edge, bar: self))
+            strip.level = .statusBar // above the windows
+            strip.ignoresMouseEvents = false // else an invisible window gets none
+        }
+    }
+
+    /// A band along one edge of the screen
+    static func strip(_ side: Side, _ thick: CGFloat, on f: NSRect) -> NSRect {
+        switch side {
+        case .left: NSRect(x: f.minX, y: f.minY, width: thick, height: f.height)
+        case .right: NSRect(x: f.maxX - thick, y: f.minY, width: thick, height: f.height)
+        case .top: NSRect(x: f.minX, y: f.maxY - thick, width: f.width, height: thick)
+        case .bottom: NSRect(x: f.minX, y: f.minY, width: f.width, height: thick)
+        }
+    }
+
+    /// Full, Capsule and Frame: how thick the bar is
+    static func thickness(_ side: Side) -> CGFloat { side.vertical ? Style.barWidth : Style.topBar }
+
+    /// How far the bar reaches into the screen from its edge: panels slide out there
+    static func depth(_ layout: LayoutKind, _ side: Side, on screen: NSScreen? = nil) -> CGFloat {
+        switch layout {
+        case .islands: Style.border + Style.islandHeight
+        case .full: thickness(side)
+        case .capsule: Style.border + thickness(side)
+        case .frame:
+            switch (insets(side, on: screen), side) {
+            case let (inset, .left): inset.left
+            case let (inset, .right): inset.right
+            case let (inset, .top): inset.top
+            case let (inset, .bottom): inset.bottom
             }
         }
     }
@@ -69,42 +93,49 @@ import SwiftUI
                       width: f.width - inset.left - inset.right, height: f.height - inset.top - inset.bottom)
     }
 
-    /// Where a panel can be, on the screen
-    func space(below kind: PanelKind) -> NSRect {
-        if layout == .frame { return Self.opening(side, on: screen) }
-        let f = screen.frame
-        let top = switch layout {
-        case .capsule: f.maxY - Style.border - Style.topBar - 8
-        case .islands: (anchor(kind)?.minY ?? f.maxY - 40) - 8
-        default: f.maxY - Style.topBar
+    /// Where a panel can be, on the screen: all of it but the bar
+    static func space(_ layout: LayoutKind, _ side: Side, on screen: NSScreen) -> NSRect {
+        if layout == .frame { return opening(side, on: screen) }
+        let depth = depth(layout, side, on: screen)
+        var space = screen.frame
+        switch side {
+        case .left: space.origin.x += depth; space.size.width -= depth
+        case .right: space.size.width -= depth
+        case .top: space.size.height -= depth
+        case .bottom: space.origin.y += depth; space.size.height -= depth
         }
-        return NSRect(x: f.minX, y: f.minY, width: f.width, height: top - f.minY)
+        return space
     }
+
+    var space: NSRect { Self.space(layout, side, on: screen) }
 
     static func applyGaps() {
         let settings = Settings.shared, layout = settings.config.layout
         let all = gaps(layout, settings.config.position)
-        var own: [Gaps.Override] = []
-        if layout == .frame {
-            let screens = NSScreen.screens
-            own = screens.map { .init(uuid: $0.uuid, name: $0.localizedName, gaps: gaps(layout, settings.side(of: $0), on: $0)) }
-            let connected = Set(screens.map(\.uuid)) // the others keep theirs for when they are back
-            own += settings.monitors.filter { !connected.contains($0.key) }.sorted { $0.key < $1.key }
-                .map { .init(uuid: $0.key, name: $0.value.name, gaps: gaps(layout, $0.value.side)) }
-        }
+        let screens = NSScreen.screens
+        var own = screens.map { Gaps.Override(uuid: $0.uuid, name: $0.localizedName, gaps: gaps(layout, settings.side(of: $0), on: $0)) }
+        let connected = Set(screens.map(\.uuid)) // the others keep theirs for when they are back
+        own += settings.monitors.filter { !connected.contains($0.key) }.sorted { $0.key < $1.key }
+            .map { .init(uuid: $0.key, name: $0.value.name, gaps: gaps(layout, $0.value.side)) }
         all.apply(overrides: own.filter { $0.gaps != all && !$0.uuid.isEmpty })
     }
 
     static func gaps(_ layout: LayoutKind, _ side: Side = .top, on screen: NSScreen? = nil) -> Gaps {
         let gap = Int(Style.gap)
-        switch layout {
-        case .islands: return Gaps(top: 48, bottom: gap, left: gap, right: gap)
-        case .full: return Gaps(top: Int(Style.topBar) + gap, bottom: gap, left: gap, right: gap)
-        case .capsule: return Gaps(top: Int(Style.border + Style.topBar) + 12, bottom: gap, left: gap, right: gap)
-        case .frame:
+        if layout == .frame {
             let inset = insets(side, on: screen)
             return Gaps(top: Int(inset.top) + 10, bottom: Int(inset.bottom) + 10, left: Int(inset.left) + 10, right: Int(inset.right) + 10)
         }
+        // Between the bar and the windows
+        let near = Int(depth(layout, side, on: screen)) + (layout == .full ? gap : 12)
+        var gaps = Gaps(top: gap, bottom: gap, left: gap, right: gap)
+        switch side {
+        case .left: gaps.left = near
+        case .right: gaps.right = near
+        case .top: gaps.top = near
+        case .bottom: gaps.bottom = near
+        }
+        return gaps
     }
 
     /// The widget's place on the screen

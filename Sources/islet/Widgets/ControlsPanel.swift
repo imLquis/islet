@@ -26,7 +26,7 @@ struct ControlsPanel: View {
                 }
             }
             choice(LayoutKind.allCases, Settings.shared.config.layout) { Text($0.rawValue.capitalized) } pick: { Settings.shared.set(layout: $0) }
-            if let bar = Panels.shared.bar, bar.layout == .frame {
+            if let bar = Panels.shared.bar {
                 choice(Side.allCases, bar.side) { side in
                     Image(systemName: "rectangle.\(side.rawValue)half.inset.filled").font(.system(size: 13))
                         .accessibilityLabel("Bar: \(side.rawValue)").help("Bar: \(side.rawValue)")

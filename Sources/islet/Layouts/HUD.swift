@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Shows the volume or brightness for a moment when it changes. Out of the bar in Full, out
-/// of the border in Frame, floating near the bottom otherwise. Clicks go through it.
+/// Shows the volume or brightness for a moment when it changes. Out of the bar or the bottom in
+/// Full, out of the border in Frame, floating near the bottom otherwise. Clicks go through it.
 @MainActor @Observable final class HUD {
     static let shared = HUD()
     enum Kind { case volume, brightness }
@@ -33,23 +33,22 @@ import SwiftUI
 
     private func make() {
         guard let display = NSScreen.main ?? NSScreen.screens.first else { return }
-        let screen = display.frame, opening = Bar.opening(Settings.shared.side(of: display), on: display)
-        let layout = Settings.shared.config.layout, state = PanelState()
-        state.edge = layout == .full ? .top : .bottom
-        state.attached = layout == .full || layout == .frame
+        let layout = Settings.shared.config.layout, side = Settings.shared.side(of: display)
+        let space = Bar.space(layout, side, on: display), state = PanelState()
+        // Out of a bar along the top, else out of the bottom: of the bar there, the border or the screen
+        state.edge = layout == .full && side == .top ? .top : .bottom
+        state.look = layout == .full || layout == .frame ? .flat : .card
         self.state = state
         let window = ShellWindow(frame: .zero, view: PanelChrome(state: state) { HUDContent() }
-            .padding(.horizontal, state.attached ? AttachedShape.flare : 0) // it flows out there
+            .padding(.horizontal, state.look == .card ? 0 : AttachedShape.flare) // it flows out there
             .fixedSize()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { [weak self] size in
                 guard let self, self.state === state else { return }
-                let middle = layout == .frame ? opening.midX : screen.midX
-                let y = switch layout {
-                case .full: screen.maxY - Style.topBar - size.height
-                case .frame: opening.minY
-                case .islands, .capsule: screen.minY + 48
+                let y = switch state.look {
+                case .card: max(display.frame.minY + 48, space.minY + 24)
+                default: state.edge == .top ? space.maxY - size.height : space.minY
                 }
-                self.window?.setFrame(NSRect(x: middle - size.width / 2, y: y, width: size.width, height: size.height).integral, display: true)
+                self.window?.setFrame(NSRect(x: space.midX - size.width / 2, y: y, width: size.width, height: size.height).integral, display: true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading))
         window.level = .popUpMenu
