@@ -7,6 +7,8 @@ import SwiftUI
 /// the front.
 @MainActor @Observable final class Panels {
     static let shared = Panels()
+    /// Moments have their own, so that they show while a panel is open too
+    static let moments = Panels()
     private(set) var open: PanelKind?
     private(set) var space: String? // the workspace whose panel is open
     private(set) var kept = false // open until a click closes it
@@ -42,7 +44,8 @@ import SwiftUI
     /// right after something changed, as that is a double click or was meant for what was there.
     func toggle(_ kind: PanelKind, on bar: Bar) {
         waiting?.cancel()
-        if open != kind || self.bar !== bar {
+        // The hub's button closes the hub on any page; asked for by name, a page opens
+        if open.map({ kind == .dashboard ? !$0.inHub : $0 != kind }) ?? true || self.bar !== bar {
             show(kind, on: bar, space: kind == .workspace ? WindowManager.shared.focused : nil)
             keep()
         } else if !kept {
@@ -56,7 +59,7 @@ import SwiftUI
     /// passing over it does not, and nothing does while a panel is kept open.
     func hover(_ kind: PanelKind, on bar: Bar, _ inside: Bool, space: String? = nil) {
         waiting?.cancel()
-        guard inside, !kept, kind.available, open != kind || self.bar !== bar || space != self.space else { return }
+        guard inside, !kept, kind.available, open?.place != kind.place || self.bar !== bar || space != self.space else { return }
         waiting = Task {
             try? await Task.sleep(for: .milliseconds(open == nil ? 150 : 80))
             guard !Task.isCancelled, !kept, NSEvent.pressedMouseButtons & 1 == 0, !bar.covered else { return }
@@ -65,10 +68,14 @@ import SwiftUI
         }
     }
 
-    /// A moment, out of the middle of the bar, unless another panel is open
-    func moment(on bar: Bar) {
-        guard open == nil || open == .moment && self.bar !== bar else { return }
-        show(.moment, on: bar)
+    /// A moment, out of the middle of the bar: on Panels.moments
+    func moment(on bar: Bar) { show(.moment, on: bar) }
+
+    /// Another page of the hub, from its tabs
+    func page(_ kind: PanelKind) {
+        guard let bar, open?.inHub == true, open != kind else { return }
+        show(kind, on: bar)
+        keep()
     }
 
     /// Opened by the mouse at the edge of the screen
@@ -110,6 +117,7 @@ import SwiftUI
         guard open != nil else { return }
         open = nil
         kept = false
+        EscapeKey.update()
         guard let old = window else { return }
         window = nil
         let state = state
@@ -123,6 +131,7 @@ import SwiftUI
         let before = self.space
         self.space = space // the workspace panel's anchor depends on it
         guard bar.anchor(kind) != nil else { self.space = before; return }
+        defer { EscapeKey.update() }
         if open != nil, self.bar === bar, edge == nil, !state.pushed { // from widget to widget
             open = kind
             kept = false
@@ -151,7 +160,7 @@ import SwiftUI
         let window = ShellWindow(frame: bar.space, view: PanelStage(state: state) { [weak self] kind, size in
             if self?.state === state, state.kind == kind { self?.place(size) }
         })
-        window.level = .popUpMenu
+        window.level = self === Panels.moments ? NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1) : .popUpMenu
         self.window = window
         window.orderFrontRegardless()
     }

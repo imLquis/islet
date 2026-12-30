@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Control center: connections, switches, levels, and the choice of layout
+/// Control center, a page of the hub: connections, switches, levels, and the choice of layout and side
 struct ControlsPanel: View {
     var body: some View {
         let switches = Switches.shared, battery = Battery.shared, mic = Audio.input, sound = Audio.output, brightness = Brightness.shared
@@ -25,16 +25,17 @@ struct ControlsPanel: View {
                     LevelRow(symbol: "sun.max.fill", value: level) { brightness.set($0) }
                 }
             }
-            choice(LayoutKind.allCases, Settings.shared.config.layout) { Text($0.rawValue.capitalized) } pick: { Settings.shared.set(layout: $0) }
-            if let bar = Panels.shared.bar {
-                choice(Side.allCases, bar.side) { side in
-                    Image(systemName: "rectangle.\(side.rawValue)half.inset.filled").font(.system(size: 13))
-                        .accessibilityLabel("Bar: \(side.rawValue)").help("Bar: \(side.rawValue)")
-                } pick: { Settings.shared.set(side: $0, on: bar.screen) }
+            HStack(spacing: 8) {
+                choice(LayoutKind.allCases, Settings.shared.config.layout) { Text($0.rawValue.capitalized) } pick: { Settings.shared.set(layout: $0) }
+                if let bar = Panels.shared.bar {
+                    choice(Side.allCases, bar.side) { side in
+                        Image(systemName: "rectangle.\(side.rawValue)half.inset.filled").font(.system(size: 13))
+                            .accessibilityLabel("Bar: \(side.rawValue)").help("Bar: \(side.rawValue)")
+                    } pick: { Settings.shared.set(side: $0, on: bar.screen) }
+                    .frame(width: 160)
+                }
             }
         }
-        .padding(12)
-        .frame(width: 312)
         .task { await switches.refresh() }
     }
 

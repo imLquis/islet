@@ -12,7 +12,7 @@ enum Style {
     static let chip: CGFloat = 24     // and what lights up on it
     static let barWidth: CGFloat = 40   // and along a side
     static let border: CGFloat = 8      // Capsule, Islands: from the edge
-    static let frame: CGFloat = 12      // Frame: the other three edges
+    static let frame: CGFloat = 10      // Frame: the other three edges
     static let motion = Animation.easeOut(duration: 0.18)
     static let glide = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.22) // from widget to widget
     static let small: CGFloat = 11, body: CGFloat = 12, title: CGFloat = 13

@@ -1,6 +1,6 @@
 import AppKit
 
-/// One timer, started from the dashboard. It rings, and says so out of the bar, when it is done.
+/// One timer, started from the hub. It rings, and says so out of the bar, when it is done.
 @MainActor @Observable final class Countdown {
     static let shared = Countdown()
     private(set) var end: Date? // while it runs

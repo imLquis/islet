@@ -3,7 +3,14 @@ import SwiftUI
 /// A widget that opens a panel. Layouts place the widget; the panel is the same everywhere.
 enum PanelKind: String, CaseIterable {
     case dashboard, app, workspace, music, volume, battery, clock, notices, controls, power
-    case moment // what just happened, out of the dashboard's place
+    case timer // with dashboard and controls, the hub's pages
+    case moment // what just happened, out of the hub's place
+
+    /// The hub in the middle of the bar: its pages
+    static let hub: [PanelKind] = [.dashboard, .controls, .timer]
+    var inHub: Bool { Self.hub.contains(self) }
+    /// Where it opens: the hub's pages and moments in the middle of the bar, the others at their widget
+    var place: PanelKind { inHub || self == .moment ? .dashboard : self }
 
     @MainActor @ViewBuilder func widget(vertical: Bool) -> some View {
         switch self {
@@ -17,7 +24,7 @@ enum PanelKind: String, CaseIterable {
         case .clock: ClockWidget(vertical: vertical)
         case .notices: NoticesWidget()
         case .workspace: EmptyView() // the workspaces widget has its own buttons
-        case .moment: EmptyView()
+        case .timer, .moment: EmptyView()
         }
     }
 
@@ -27,8 +34,7 @@ enum PanelKind: String, CaseIterable {
 
     @MainActor @ViewBuilder var panel: some View {
         switch self {
-        case .dashboard: DashboardPanel()
-        case .controls: ControlsPanel()
+        case .dashboard, .controls, .timer: Hub(page: self)
         case .power: PowerPanel()
         case .app: AppPanel()
         case .music: MusicPanel()
@@ -55,7 +61,7 @@ enum PanelKind: String, CaseIterable {
     /// elsewhere close it.
     @MainActor func rightClick() {
         switch self {
-        case .dashboard, .controls, .app, .volume, .workspace, .moment: break // the volume has its own
+        case .dashboard, .controls, .timer, .app, .volume, .workspace, .moment: break // the volume has its own
         case .power: Panels.shared.close(); PowerAction.lock.run()
         case .music: Music.shared.toggle()
         case .battery: Battery.shared.set(lowPower: !Battery.shared.lowPower)
@@ -76,7 +82,7 @@ struct PanelButton: View {
 
     var body: some View {
         if kind.available {
-            let open = Panels.shared.open == kind && Panels.shared.bar === bar
+            let open = Panels.shared.open?.place == kind && Panels.shared.bar === bar
             Group { if let blank { Color.clear.frame(width: blank - 20) } else { kind.widget(vertical: vertical) } }
                 .padding(vertical ? .vertical : .horizontal, vertical ? 7 : 10)
                 .frame(width: vertical ? 28 : nil, height: vertical ? nil : onSurface ? Style.chip : Style.islandHeight)

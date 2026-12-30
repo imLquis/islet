@@ -33,6 +33,11 @@ struct ReminderItem: Identifiable, Equatable {
         }
     }
 
+    /// When some are shown in passing: only if islet may already read them, without asking
+    func showIfAllowed() {
+        if EKEventStore.authorizationStatus(for: .reminder) == .fullAccess { load() }
+    }
+
     func complete(_ item: ReminderItem) {
         guard let reminder = store.calendarItem(withIdentifier: item.id) as? EKReminder else { return }
         reminder.isCompleted = true

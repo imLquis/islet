@@ -21,12 +21,15 @@ windows, so it keeps its colour, and steps below an app that fills the whole scr
 clock with the next event, notifications. Rest the mouse on one and its panel opens right there;
 move to the next one and it glides over. It closes when the mouse leaves. Click the widget or
 anywhere on the panel to keep it open, marked by a line next to the widget; click the widget
-again or elsewhere to close it. There are also a dashboard, a control center and a power menu.
+again or elsewhere to close it, or press Esc. There is also a power menu.
 
-**The middle of the bar** holds the dashboard: time and load, the next event, and a timer to
-start with one click. What just happened slides out of it for a few seconds, like a panel: a
-volume or brightness change, a new notification (a click opens the app), or the timer ringing.
-Resting the mouse on it keeps it. On a MacBook with the bar along the top, this is the notch.
+**The middle of the bar** is the hub. It has three pages: an overview (time and load, the next
+event, the first reminders), the control center, and a timer with your open reminders (a click on
+the circle ticks one off). It opens at the overview. What just happened slides out of it for a
+few seconds, like a panel, also while another panel is open: a volume or brightness change, a
+new notification (a click opens the app), or the timer ringing. Resting the mouse on it keeps it.
+On a MacBook with the bar along the top, this is the notch. A bar along the top also stays over
+the macOS menu bar, and takes its clicks, when the menu bar is hidden and slides in.
 
 **Workspaces:** rest the mouse on one to see pictures of its windows, ordered like their
 columns; a click on one goes there, its cross or a middle click closes it, and dragging it onto
@@ -34,9 +37,9 @@ another workspace moves it there. The app's panel shows its windows the same way
 are taken when you leave a workspace or window, a few milliseconds each, and kept in memory only
 (30 MB at most).
 
-Rest the mouse on the middle of the bottom edge to open the music, of the left edge for the
-sound, or of the right edge for the notifications (but not on the bar's own edge). They open
-where the mouse is and close when it leaves.
+Rest the mouse on the middle of the right edge to open the power menu (lock, sleep, restart,
+shut down), or of the bottom edge for OmniWM's overview of all workspaces (but not on the bar's
+own edge). The power menu opens where the mouse is and closes when it leaves.
 
 **In the control center:** Wi-Fi, Bluetooth and sound output (the icon switches, the row unfolds
 the list), and your switches. macOS shows Wi-Fi names only to apps that may use Location, so
@@ -77,8 +80,8 @@ alias islet=~/islet/build/Islet.app/Contents/MacOS/islet
 islet login on
 islet layout next         # or: islands, capsule, full, frame
 islet position top        # or left, bottom, right; add "all" for all monitors
-islet toggle dashboard    # or: controls, power, app, music, volume, battery, clock, notices
-islet timer 25            # start the dashboard's timer, in minutes; "stop" stops it
+islet toggle dashboard    # or: controls, timer, power, app, music, volume, battery, clock, notices
+islet timer 25            # start the hub's timer, in minutes; "stop" stops it
 islet quit
 ```
 

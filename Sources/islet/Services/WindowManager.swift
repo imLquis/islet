@@ -79,6 +79,8 @@ struct PopupApp: Identifiable, Equatable {
 
     func go(to window: AppWindow) { Task { await Self.run(["window", "navigate", window.id]) } }
     func close(_ window: AppWindow) { Task { await Self.run(["window", "close", window.id]); refresh() } }
+    /// OmniWM's overview of all workspaces
+    func overview() { Task { await Self.run(["command", "toggle-overview"]) } }
     func move(_ id: String, to workspace: String) { Task { await Self.run(["window", "move-to-workspace", id, workspace]); refresh() } }
 
     func toggle(_ popup: PopupApp) {

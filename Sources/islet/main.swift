@@ -6,7 +6,7 @@ import SwiftUI
 // islet position [left|top|bottom|right [all]]  move the bar on the monitor with
 //                           the mouse, or on all; or print where it is
 // islet toggle <panel>      open or close a panel on the main screen
-// islet timer <minutes|stop> start the dashboard's timer, or stop it
+// islet timer <minutes|stop> start the hub's timer, or stop it
 // islet snapshot <file>     draw the shell's windows into a PNG (needs no permission)
 // islet login [on|off]      start at login, or say whether it does
 // islet quit

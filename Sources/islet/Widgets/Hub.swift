@@ -1,44 +1,52 @@
 import SwiftUI
 
-/// Opens from the middle of the bar, where moments come out too. Two pages: at a glance (time
-/// and load, the next event), and the timer with the Mac's reminders. It always opens at a glance.
-/// Music, the month and the day's events have their own panels.
-struct DashboardPanel: View {
-    enum Page: CaseIterable {
-        case glance, todo
-        var symbol: String { self == .glance ? "square.grid.2x2" : "checklist" }
-        var name: String { self == .glance ? "Overview" : "Timer & Reminders" }
-    }
-    @State private var page = Page.glance
+/// The hub in the middle of the bar, where moments come out too. Three pages, each a panel
+/// kind, so that going from one to another glides like going from widget to widget: at a glance
+/// (time and load, the next event), the controls, and the timer with the Mac's reminders. Its
+/// button opens it at a glance. Music, the month and the day's events have their own panels.
+struct Hub: View {
+    let page: PanelKind
 
     var body: some View {
+        let moments = Moments.shared
         VStack(spacing: 14) {
             HStack(spacing: 4) {
-                ForEach(Page.allCases, id: \.self) { Tab(page: $0, selected: $page) }
+                ForEach(PanelKind.hub, id: \.self) { Tab(page: $0, selected: page) }
                 Spacer()
             }
+            if moments.inHub { // what just happened, while the hub is open
+                MomentPanel().frame(maxWidth: .infinity)
+                    .background(Theme.shared.raised.opacity(0.3), in: .rect(cornerRadius: Style.islandRadius))
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
             switch page {
-            case .glance: Glance()
-            case .todo: Todo()
+            case .controls: ControlsPanel()
+            case .timer: Todo()
+            default: Glance()
             }
         }
         .padding(18)
-        .frame(width: 440)
+        .frame(width: 560)
     }
 }
 
 private struct Tab: View {
-    let page: DashboardPanel.Page
-    @Binding var selected: DashboardPanel.Page
+    let page: PanelKind
+    let selected: PanelKind
     @State private var hovering = false
 
     var body: some View {
         let theme = Theme.shared, on = page == selected
-        Button { withAnimation(Style.motion) { selected = page } } label: {
+        let (symbol, name) = switch page {
+        case .controls: ("slider.horizontal.3", "Controls")
+        case .timer: ("checklist", "Timer & Reminders")
+        default: ("square.grid.2x2", "Overview")
+        }
+        Button { Panels.shared.page(page) } label: {
             HStack(spacing: 6) {
-                Image(systemName: page.symbol).font(.system(size: 11, weight: .semibold))
-                Text(page.name).font(Style.font(Style.small, .bold))
-                if page == .todo, Countdown.shared.active { Circle().fill(theme.yellow).frame(width: 5, height: 5) } // a timer runs
+                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                Text(name).font(Style.font(Style.small, .bold))
+                if page == .timer, Countdown.shared.active { Circle().fill(theme.yellow).frame(width: 5, height: 5) } // a timer runs
             }
             .foregroundStyle(on ? theme.bright : theme.dim)
             .padding(.horizontal, 10).frame(height: 26)
@@ -54,9 +62,10 @@ private struct Line: View {
     var body: some View { Rectangle().fill(Theme.shared.border).frame(height: 1) }
 }
 
-/// Time and load, the next event; and a running timer
+/// Time and load, the next event, a running timer, and the first reminders
 private struct Glance: View {
     var body: some View {
+        let reminders = Reminders.shared.items.prefix(3)
         VStack(spacing: 12) {
             HStack(alignment: .center) {
                 DashTime()
@@ -65,7 +74,12 @@ private struct Glance: View {
             }
             if let event = Agenda.shared.current { Line(); DashEvent(event: event) }
             if Countdown.shared.active { Line(); DashTimer() }
+            if !reminders.isEmpty {
+                Line()
+                VStack(spacing: 0) { ForEach(reminders) { ReminderRow(item: $0) } }
+            }
         }
+        .onAppear { Reminders.shared.showIfAllowed() }
     }
 }
 

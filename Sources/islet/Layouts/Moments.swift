@@ -3,23 +3,29 @@ import SwiftUI
 /// What just happened, for a few seconds: a volume or brightness change, a new notification,
 /// the timer ringing. It slides out of the middle of the bar, where the dashboard is (on a
 /// MacBook with the bar along the top, that is the notch), like a panel. Resting the mouse on
-/// it keeps it; a click on a notification opens its app. Shown on the screen in front, and
-/// not while another panel is open, which would be in the way.
+/// it keeps it; a click on a notification opens its app. Shown on the screen in front, next to a
+/// panel that is open; while the hub is, inside it.
 @MainActor @Observable final class Moments {
     static let shared = Moments()
     enum Flash: Equatable { case level(HUD.Kind), notice(Notice), done }
     private(set) var flash: Flash? // the last one, also while it slides back in
+    private(set) var inHub = false // shown in the hub, which is open
     @ObservationIgnored var bars: () -> [Bar] = { [] }
     @ObservationIgnored private var expiring: Task<Void, Never>?
     @ObservationIgnored private var held = false
 
     func show(_ new: Flash) {
         guard Settings.shared.config.island else { return }
-        let panels = Panels.shared, screen = NSScreen.main
-        guard panels.open == nil || panels.open == .moment,
-              let bar = bars().first(where: { $0.screen == screen }) ?? bars().first else { return }
+        let screen = NSScreen.main
+        guard let bar = bars().first(where: { $0.screen == screen }) ?? bars().first else { return }
         flash = new
-        panels.moment(on: bar)
+        if Panels.shared.open?.inHub == true {
+            Panels.moments.close()
+            withAnimation(Style.motion) { inHub = true }
+        } else {
+            inHub = false
+            Panels.moments.moment(on: bar)
+        }
         held = false
         let seconds: Double = switch new { case .level: 1.4; case .notice: 4; case .done: 10 }
         expire(after: seconds)
@@ -45,10 +51,11 @@ import SwiftUI
         Notices.shared.open(notice)
     }
 
-    private func end() {
+    func end() {
         expiring?.cancel()
         held = false
-        if Panels.shared.open == .moment { Panels.shared.close() }
+        Panels.moments.close()
+        if inHub { withAnimation(Style.motion) { inHub = false } }
     }
 }
 
