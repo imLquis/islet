@@ -77,7 +77,7 @@ struct MusicPanel: View {
 }
 
 /// Click to go to that point of the song
-private struct ProgressLine: View {
+struct ProgressLine: View {
     let value: Double
     let seek: (Double) -> Void
     var body: some View {

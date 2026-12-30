@@ -4,10 +4,11 @@ let channel = Notification.Name("islet.command")
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     private var bars: [Bar] = []
+    private var island = false // whether the bars have one
 
     func applicationDidFinishLaunching(_: Notification) {
         Settings.shared.start(); Theme.shared.start(); Clock.shared.start()
-        Audio.output.start(); Audio.input.start(); WindowManager.shared.start(); Panels.shared.start()
+        Audio.output.start(); Audio.input.start(); WindowManager.shared.start(); Panels.shared.start(); NotchIsland.shared.start()
         Battery.shared.start(); Agenda.shared.start(); Music.shared.start()
         Brightness.shared.start(); Switches.shared.start(); MediaKeys.shared.start(); Notices.shared.start()
         Settings.shared.changed = { [weak self] in self?.rebuild() }
@@ -31,7 +32,9 @@ let channel = Notification.Name("islet.command")
         let layout = Settings.shared.config.layout
         let sides = NSScreen.screens.map { Settings.shared.side(of: $0) }
         if Settings.shared.config.manageGaps { Bar.applyGaps() } // may differ though no bar moves
-        guard force || bars.first?.layout != layout || bars.map(\.side) != sides else { return }
+        guard force || bars.first?.layout != layout || bars.map(\.side) != sides || island != Settings.shared.config.island else { return }
+        island = Settings.shared.config.island
+        NotchIsland.shared.close()
         let open = Panels.shared.open, screen = Panels.shared.bar?.screen
         Panels.shared.close(animated: false)
         let old = bars
@@ -57,6 +60,8 @@ let channel = Notification.Name("islet.command")
             if let side = Side(rawValue: words[1]) { Settings.shared.set(side: side, on: words.last == "all" ? nil : here) }
         case "toggle":
             if let kind = PanelKind(rawValue: words[1]), let bar = bars.first { Panels.shared.toggle(kind, on: bar) }
+        case "island": NotchIsland.shared.toggle()
+        case "timer": if let minutes = Int(words[1]) { Countdown.shared.start(minutes: minutes) } else { Countdown.shared.cancel() }
         case "snapshot": snapshot(words[1])
         case "quit": NSApp.terminate(nil)
         default: break
