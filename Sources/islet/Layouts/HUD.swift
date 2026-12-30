@@ -11,8 +11,8 @@ import SwiftUI
     @ObservationIgnored private var hiding: Task<Void, Never>?
 
     func show(_ kind: Kind) {
+        if Settings.shared.config.island { return Moments.shared.show(.level(kind)) }
         guard Panels.shared.open == nil else { return } // the panels have their own sliders
-        if Settings.shared.config.island { return NotchIsland.shared.flash(.level(kind)) }
         self.kind = kind
         if window == nil { make() }
         if !state.visible { withAnimation(Style.motion) { state.visible = true } }

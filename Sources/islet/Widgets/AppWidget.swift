@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The app in front. Its panel lists that app's windows.
+/// The app in front. Its panel shows that app's windows.
 struct AppWidget: View {
     let vertical: Bool
     var body: some View {
@@ -16,25 +16,18 @@ struct AppWidget: View {
 struct AppPanel: View {
     var body: some View {
         let wm = WindowManager.shared, theme = Theme.shared
-        let windows = wm.windows.filter { $0.app == wm.frontApp }.sorted { $0.workspace.localizedStandardCompare($1.workspace) == .orderedAscending }
-        VStack(alignment: .leading, spacing: 0) {
+        let windows = wm.windows.filter { $0.app == wm.frontApp }
+            .sorted { ($0.workspace.localizedStandardCompare($1.workspace) == .orderedAscending) || $0.workspace == $1.workspace && WindowGrid.order($0, $1) }
+        VStack(alignment: .leading, spacing: 2) {
             Text(wm.frontApp).font(Style.font(Style.title, .bold)).foregroundStyle(theme.bright).padding(.horizontal, 8).frame(height: Style.row)
             if windows.isEmpty {
                 Text("No windows").font(Style.font(Style.body)).foregroundStyle(theme.dim).padding(.horizontal, 8).frame(height: Style.row)
-            }
-            ForEach(windows) { window in
-                RowButton { Panels.shared.close(); wm.go(to: window) } label: {
-                    HStack(spacing: 10) {
-                        Text(window.workspace).foregroundStyle(theme.dim).frame(width: 14)
-                        Text(window.title.isEmpty ? window.app : window.title).lineLimit(1)
-                            .foregroundStyle(window.focused ? theme.bright : theme.text)
-                    }
-                    .font(Style.font(Style.body))
-                }
+            } else {
+                WindowGrid(windows: windows, columns: 2, showSpace: true)
             }
         }
         .padding(8)
-        .frame(width: 320)
+        .frame(minWidth: 240)
     }
 }
 

@@ -1,6 +1,6 @@
 import AppKit
 
-/// One timer, started from the island. It rings and shows in the island when it is done.
+/// One timer, started from the dashboard. It rings, and says so out of the bar, when it is done.
 @MainActor @Observable final class Countdown {
     static let shared = Countdown()
     private(set) var end: Date? // while it runs
@@ -42,7 +42,7 @@ import AppKit
             guard !Task.isCancelled else { return }
             end = nil
             NSSound(named: "Glass")?.play()
-            NotchIsland.shared.flash(.done)
+            Moments.shared.show(.done)
         }
     }
 

@@ -18,6 +18,8 @@ cat > "$app/Contents/Info.plist" <<'P'
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSRemindersFullAccessUsageDescription</key>
+  <string>islet shows your open reminders in the dashboard, and ticks them off when you click them.</string>
   <key>NSCalendarsFullAccessUsageDescription</key>
   <string>islet shows your current and next event, and today's events, in the bar.</string>
   <key>NSLocationUsageDescription</key>

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A widget that opens a panel. Layouts place the widget; the panel is the same everywhere.
 enum PanelKind: String, CaseIterable {
-    case dashboard, app, music, volume, battery, clock, notices, controls, power
+    case dashboard, app, workspace, music, volume, battery, clock, notices, controls, power
+    case moment // what just happened, out of the dashboard's place
 
     @MainActor @ViewBuilder func widget(vertical: Bool) -> some View {
         switch self {
@@ -15,6 +16,8 @@ enum PanelKind: String, CaseIterable {
         case .battery: BatteryWidget(vertical: vertical)
         case .clock: ClockWidget(vertical: vertical)
         case .notices: NoticesWidget()
+        case .workspace: EmptyView() // the workspaces widget has its own buttons
+        case .moment: EmptyView()
         }
     }
 
@@ -33,6 +36,8 @@ enum PanelKind: String, CaseIterable {
         case .battery: BatteryPanel()
         case .clock: DayPanel()
         case .notices: NoticesPanel()
+        case .workspace: WorkspacePanel(space: WindowManager.shared.focused)
+        case .moment: MomentPanel()
         }
     }
 
@@ -50,7 +55,7 @@ enum PanelKind: String, CaseIterable {
     /// elsewhere close it.
     @MainActor func rightClick() {
         switch self {
-        case .dashboard, .controls, .app, .volume: break // the volume has its own
+        case .dashboard, .controls, .app, .volume, .workspace, .moment: break // the volume has its own
         case .power: Panels.shared.close(); PowerAction.lock.run()
         case .music: Music.shared.toggle()
         case .battery: Battery.shared.set(lowPower: !Battery.shared.lowPower)
@@ -65,13 +70,14 @@ struct PanelButton: View {
     let kind: PanelKind
     let bar: Bar
     let vertical: Bool
+    var blank: CGFloat? = nil // nothing to see, this wide: the notch is there
     @Environment(\.onSurface) private var onSurface
     @State private var hovering = false
 
     var body: some View {
         if kind.available {
             let open = Panels.shared.open == kind && Panels.shared.bar === bar
-            kind.widget(vertical: vertical)
+            Group { if let blank { Color.clear.frame(width: blank - 20) } else { kind.widget(vertical: vertical) } }
                 .padding(vertical ? .vertical : .horizontal, vertical ? 7 : 10)
                 .frame(width: vertical ? 28 : nil, height: vertical ? nil : onSurface ? Style.chip : Style.islandHeight)
                 .background {

@@ -23,14 +23,16 @@ move to the next one and it glides over. It closes when the mouse leaves. Click 
 anywhere on the panel to keep it open, marked by a line next to the widget; click the widget
 again or elsewhere to close it. There are also a dashboard, a control center and a power menu.
 
-**The island** sits at the top middle. On a screen with a notch it grows out of the notch, black
-like it; elsewhere it shows only while something is going on, out of the border in `frame` (and
-the bar in `full` along the top), else as a small floating pill. It shows one thing at a time:
-first a volume or brightness change, a new notification (a click opens the app) or the timer
-ringing, then the running timer, the music playing, or an event in the next 15 minutes. A second
-one waits as a dot beside it. Rest the mouse on it, or on the middle of the top edge, to open it:
-it holds the dashboard (time, load, music, the next event) and a timer to start with one click,
-so the dashboard button leaves the bar. A click keeps it open.
+**The middle of the bar** holds the dashboard: time and load, the next event, and a timer to
+start with one click. What just happened slides out of it for a few seconds, like a panel: a
+volume or brightness change, a new notification (a click opens the app), or the timer ringing.
+Resting the mouse on it keeps it. On a MacBook with the bar along the top, this is the notch.
+
+**Workspaces:** rest the mouse on one to see pictures of its windows, ordered like their
+columns; a click on one goes there, its cross or a middle click closes it, and dragging it onto
+another workspace moves it there. The app's panel shows its windows the same way. The pictures
+are taken when you leave a workspace or window, a few milliseconds each, and kept in memory only
+(30 MB at most).
 
 Rest the mouse on the middle of the bottom edge to open the music, of the left edge for the
 sound, or of the right edge for the notifications (but not on the bar's own edge). They open
@@ -76,8 +78,7 @@ islet login on
 islet layout next         # or: islands, capsule, full, frame
 islet position top        # or left, bottom, right; add "all" for all monitors
 islet toggle dashboard    # or: controls, power, app, music, volume, battery, clock, notices
-islet island              # open or close the island
-islet timer 25            # start the island's timer, in minutes; "stop" stops it
+islet timer 25            # start the dashboard's timer, in minutes; "stop" stops it
 islet quit
 ```
 
@@ -89,6 +90,8 @@ macOS asks for these when they are first needed. islet works without them, minus
 - **Music:** cover and buttons
 - **Accessibility** (add islet yourself, in System Settings > Privacy & Security): islet then
   handles the volume and brightness keys, so only its own display shows, not macOS's too
+- **Screen Recording** ("Allow" in the workspace panel): pictures of the windows. macOS asks
+  to confirm it about once a month. Without it the panels show app icons.
 - **Full Disk Access** (add it yourself): only for Obsidian vaults in iCloud Drive, see
   [Colours](#colours)
 
@@ -119,8 +122,8 @@ from build to build. Without one, it asks again after each build.
   `~/.config/omniwm/settings.luau` like this: `top = 48, -- islet`
   For a different side per monitor, also add this line after `gaps`:
   `monitorGapOverrides = {}, -- islet` (islet writes monitor names and ids into it)
-- `island: false` leaves the island out, and brings back a small display for volume and
-  brightness changes instead.
+- `island: false` keeps what just happened out of the bar, and brings back a small display for
+  volume and brightness changes instead.
 - `switches` are your own switches for the control center. Each is on while its `process` runs,
   and its `command` turns it over. `symbol` is an SF Symbols name.
 

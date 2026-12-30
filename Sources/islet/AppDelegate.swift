@@ -8,10 +8,11 @@ let channel = Notification.Name("islet.command")
 
     func applicationDidFinishLaunching(_: Notification) {
         Settings.shared.start(); Theme.shared.start(); Clock.shared.start()
-        Audio.output.start(); Audio.input.start(); WindowManager.shared.start(); Panels.shared.start(); NotchIsland.shared.start()
+        Audio.output.start(); Audio.input.start(); WindowManager.shared.start(); Panels.shared.start(); Previews.shared.start()
         Battery.shared.start(); Agenda.shared.start(); Music.shared.start()
         Brightness.shared.start(); Switches.shared.start(); MediaKeys.shared.start(); Notices.shared.start()
         Settings.shared.changed = { [weak self] in self?.rebuild() }
+        Moments.shared.bars = { [weak self] in self?.bars ?? [] }
         // An app may come to fill the screen, or stop: the bars go below it, or back above
         WindowManager.shared.updated = { [weak self] in self?.bars.forEach { $0.restack() } }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
@@ -42,7 +43,6 @@ let channel = Notification.Name("islet.command")
         if Settings.shared.config.manageGaps { Bar.applyGaps() } // may differ though no bar moves
         guard force || bars.first?.layout != layout || bars.map(\.side) != sides || island != Settings.shared.config.island else { return }
         island = Settings.shared.config.island
-        NotchIsland.shared.close()
         let open = Panels.shared.open, screen = Panels.shared.bar?.screen
         Panels.shared.close(animated: false)
         let old = bars
@@ -66,11 +66,8 @@ let channel = Notification.Name("islet.command")
         case "position": // of the monitor with the mouse
             let mouse = NSEvent.mouseLocation, here = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.screens.first
             if let side = Side(rawValue: words[1]) { Settings.shared.set(side: side, on: words.last == "all" ? nil : here) }
-        case "toggle" where words[1] == "dashboard" && Settings.shared.config.island:
-            NotchIsland.shared.toggle()
         case "toggle":
             if let kind = PanelKind(rawValue: words[1]), let bar = bars.first { Panels.shared.toggle(kind, on: bar) }
-        case "island": NotchIsland.shared.toggle()
         case "timer": if let minutes = Int(words[1]) { Countdown.shared.start(minutes: minutes) } else { Countdown.shared.cancel() }
         case "snapshot": snapshot(words[1])
         case "quit": NSApp.terminate(nil)

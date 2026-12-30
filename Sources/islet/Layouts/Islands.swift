@@ -8,8 +8,7 @@ struct IslandsBar: View {
         let side = bar.side, vertical = side.vertical
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         layout {
-            if !Settings.shared.config.island { Island(.dashboard, bar: bar) } // else it is in the island
-            WorkspacesWidget(vertical: vertical)
+            WorkspacesWidget(bar: bar, vertical: vertical)
             if !WindowManager.shared.popups.isEmpty {
                 Island(bar: bar) { PopupsWidget(vertical: vertical).padding(vertical ? .vertical : .horizontal, 2) }
             }
@@ -21,6 +20,7 @@ struct IslandsBar: View {
             Island(.clock, bar: bar)
             Island(.notices, .controls, .power, bar: bar)
         }
+        .overlay(alignment: side.alignment) { Island(.dashboard, bar: bar) } // in the middle
         .padding(vertical ? .vertical : .horizontal, Self.margin).padding(side.edges, Style.border)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side.alignment)
     }
