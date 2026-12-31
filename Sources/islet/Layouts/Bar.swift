@@ -15,12 +15,18 @@ import SwiftUI
     }
     private(set) var windows: [NSWindow] = []
     private var main: NSWindow? // the one with the widgets
+    private var catcher: NSWindow? // along the top: takes the clicks meant for the hidden menu bar
 
     init(screen: NSScreen, layout: LayoutKind) {
         self.screen = screen
         self.layout = layout
         side = Settings.shared.side(of: screen)
         let f = screen.frame
+        if side == .top {
+            let high = Self.menuBarHeight(on: screen)
+            catcher = add(NSRect(x: f.minX, y: f.maxY - high, width: f.width, height: high), Color.clear)
+            catcher?.ignoresMouseEvents = false // takes the clicks that would go to the hidden menu bar
+        }
         switch layout {
         case .islands:
             main = add(Self.strip(side, Self.depth(layout, side) + 4, on: f), IslandsBar(bar: self))
@@ -45,8 +51,8 @@ import SwiftUI
             }
             main = add(Self.strip(side, Self.depth(layout, side, on: screen), on: f), FrameBar(bar: self))
         }
-        for (edge, kind, length) in EdgeStrip.panels where edge != side {
-            let strip = add(EdgeStrip.frame(edge, length, on: f), EdgeStrip(kind: kind, edge: edge, bar: self))
+        for (edge, action, length) in EdgeStrip.edges where edge != side {
+            let strip = add(EdgeStrip.frame(edge, length, on: f), EdgeStrip(action: action, edge: edge, bar: self))
             strip.level = .statusBar // above the windows
             strip.ignoresMouseEvents = false // else an invisible window gets none
         }
@@ -59,11 +65,30 @@ import SwiftUI
     /// windows while an app fills the whole screen, such as a game or a film.
     func restack() {
         let level: NSWindow.Level = covered ? NSWindow.Level(-20) : side == .top ? Self.aboveMenuBar : .floating
-        for window in windows where window.level != .statusBar && window.level != level { window.level = level }
+        for window in windows where window.level != .statusBar && window !== catcher && window.level != level { window.level = level }
+        // A level of its own, below the bar: a click on it would otherwise bring it in front of the
+        // bar, and it would take all the bar's clicks and hovers from then on
+        let below = covered ? NSWindow.Level(-21) : Self.underBar
+        if let catcher, catcher.level != below { catcher.level = below }
     }
 
-    /// Above the menu bar and its icons, below menus and the panels
-    static let aboveMenuBar = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+    /// Above the menu bar and its icons, and the window under the bar that catches the clicks
+    /// meant for the menu bar; below menus and the panels
+    static let aboveMenuBar = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
+    private static let underBar = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+
+    /// How far the menu bar reaches down when it slides in: as the system's window for it says,
+    /// else from the notch or the usual height
+    static func menuBarHeight(on screen: NSScreen) -> CGFloat {
+        let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+        let f = screen.frame
+        for window in list where window[kCGWindowOwnerName as String] as? String == "Window Server" && window[kCGWindowName as String] as? String == "Menubar" {
+            guard let box = window[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: box),
+                  frame.minX == f.minX, frame.width == f.width, frame.height > 0 else { continue }
+            return frame.height
+        }
+        return max(screen.safeAreaInsets.top, NSStatusBar.system.thickness) + 1
+    }
 
     /// A band along one edge of the screen
     static func strip(_ side: Side, _ thick: CGFloat, on f: NSRect) -> NSRect {
@@ -161,7 +186,7 @@ import SwiftUI
     /// The widget's place on the screen
     func anchor(_ kind: PanelKind) -> NSRect? {
         guard let main else { return nil }
-        let box = kind == .workspace ? Panels.shared.space.flatMap { spaces[$0] } : anchors[kind == .moment ? .dashboard : kind]
+        let box = kind == .workspace ? Panels.shared.space.flatMap { spaces[$0] } : anchors[kind.place]
         return box.map { NSRect(x: main.frame.minX + $0.minX, y: main.frame.maxY - $0.maxY, width: $0.width, height: $0.height) }
     }
 

@@ -20,19 +20,10 @@ struct Cover: View {
 struct MusicWidget: View {
     let vertical: Bool
     var body: some View {
-        let music = Music.shared, theme = Theme.shared
-        if let song = music.song {
-            if vertical {
-                Cover(size: 22, radius: 6).opacity(music.playing ? 1 : 0.5)
-            } else {
-                HStack(spacing: 8) {
-                    Cover(size: 18, radius: 4)
-                    Text(song.artist.isEmpty ? song.title : "\(song.title) - \(song.artist)").lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .font(Style.font(Style.body)).foregroundStyle(music.playing ? theme.text : theme.dim)
-                .frame(width: 230) // the same for every song
-            }
+        let music = Music.shared
+        // Only the cover, along any side: the song is in the panel
+        if music.song != nil {
+            Cover(size: vertical ? 22 : 18, radius: vertical ? 6 : 4).opacity(music.playing ? 1 : 0.5)
         }
     }
 }

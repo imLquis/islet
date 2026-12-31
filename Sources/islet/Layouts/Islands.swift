@@ -18,7 +18,7 @@ struct IslandsBar: View {
             Island(.volume, bar: bar)
             Island(.battery, bar: bar)
             Island(.clock, bar: bar)
-            Island(.notices, .controls, .power, bar: bar)
+            Island(.notices, .power, bar: bar)
         }
         .overlay(alignment: side.alignment) { Island(.dashboard, bar: bar) } // in the middle
         .padding(vertical ? .vertical : .horizontal, Self.margin).padding(side.edges, Style.border)
@@ -36,9 +36,11 @@ private struct Island<Content: View>: View {
 
     var body: some View {
         if kinds.isEmpty || kinds.contains(where: \.available) {
-            let theme = Theme.shared, side = bar.side, state = Panels.shared.state
-            let open = Panels.shared.bar === bar && Panels.shared.open.map(kinds.contains) == true
-            let joined = state.bar === bar && !state.pushed && state.joined && kinds.contains(state.kind)
+            let theme = Theme.shared, side = bar.side
+            let open = Panels.shared.bar === bar && Panels.shared.open.map { kinds.contains($0.place) } == true
+            // The panel hanging from it: a moment, else the one panel
+            let state = [Panels.moments.state, Panels.shared.state].first { $0.bar === bar && $0.joined && kinds.contains($0.kind.place) } ?? Panels.shared.state
+            let joined = state.bar === bar && !state.pushed && state.joined && kinds.contains(state.kind.place)
             let square: CGFloat = joined && state.visible ? 1 : 0
             content
                 .frame(width: side.vertical ? Style.islandHeight : nil, height: side.vertical ? nil : Style.islandHeight)

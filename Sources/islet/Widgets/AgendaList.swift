@@ -29,7 +29,7 @@ struct AgendaList: View {
             ForEach(events.prefix(limit)) { event in
                 let over = !event.allDay && event.end <= now, on = !event.allDay && event.start <= now && !over
                 row(event, event.title, event.allDay ? "All day" : "\(event.start.clock)–\(event.end.clock)",
-                    over ? theme.dim : on ? theme.bright : theme.text, over ? theme.raised : event.color)
+                    over ? theme.dim : on ? theme.bright : theme.text, over ? theme.raised : on ? theme.bright : theme.text) // the theme's, not the calendar's
             }
         }
     }

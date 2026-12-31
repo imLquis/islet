@@ -5,7 +5,7 @@ struct FrameBar: View {
     let bar: Bar
     var body: some View {
         BarWidgets(bar: bar)
-            .padding(bar.side.vertical ? .vertical : .horizontal, Style.frame + 4)
+            .padding(bar.side.vertical ? .vertical : .horizontal, Style.frame + (bar.side.vertical ? 4 : 14)) // along the top or bottom: clear of the round screen corners
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

@@ -79,6 +79,8 @@ struct PopupApp: Identifiable, Equatable {
 
     func go(to window: AppWindow) { Task { await Self.run(["window", "navigate", window.id]) } }
     func close(_ window: AppWindow) { Task { await Self.run(["window", "close", window.id]); refresh() } }
+    /// OmniWM's overview of all workspaces
+    func overview() { Task { await Self.run(["command", "toggle-overview"]) } }
     func move(_ id: String, to workspace: String) { Task { await Self.run(["window", "move-to-workspace", id, workspace]); refresh() } }
 
     func toggle(_ popup: PopupApp) {
@@ -152,7 +154,8 @@ struct PopupApp: Identifiable, Equatable {
             async let windowsReply = Self.run(["query", "windows", "--format", "json"])
             guard let spaces = Self.decode(await spacesReply)?.workspaces,
                   let windows = Self.decode(await windowsReply)?.windows, !Task.isCancelled else { return }
-            let new = spaces.map { space in
+            // By number, 1 2 3 …, not grouped by monitor as OmniWM lists them; "10" after "9"
+            let new = spaces.sorted { $0.rawName.localizedStandardCompare($1.rawName) == .orderedAscending }.map { space in
                 var apps: [String] = []
                 for window in windows where window.workspace?.rawName == space.rawName && window.isScratchpad != true {
                     if let name = window.app?.name, !apps.contains(name) { apps.append(name) }

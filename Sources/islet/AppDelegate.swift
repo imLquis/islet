@@ -83,7 +83,7 @@ let channel = Notification.Name("islet.command")
         image.lockFocus()
         NSColor(white: 0.45, alpha: 1).setFill()
         NSRect(origin: .zero, size: screen.size).fill()
-        for window in bar.windows + [Panels.shared.window, HUD.shared.window].compactMap({ $0 }) {
+        for window in bar.windows + [Panels.shared.window, Panels.moments.window, HUD.shared.window].compactMap({ $0 }) {
             guard let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
             view.cacheDisplay(in: view.bounds, to: rep)
             rep.draw(in: window.frame.offsetBy(dx: -screen.minX, dy: -screen.minY), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
