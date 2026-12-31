@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The time, with the event that is on or comes next
+/// The time, and a dot while an event is on or comes next. The event itself is in the panel.
 struct ClockWidget: View {
     let vertical: Bool
 
@@ -21,15 +21,8 @@ struct ClockWidget: View {
                     .font(Style.font(Style.title, .semibold))
                 }
             } else {
-                HStack(spacing: 14) {
-                    if let event {
-                        HStack(spacing: 7) {
-                            Circle().fill(soon ? theme.bright : theme.text).frame(width: 6, height: 6) // the theme's, not the calendar's
-                            Text(event.title).foregroundStyle(soon ? theme.bright : theme.text).lineLimit(1).frame(maxWidth: 180).fixedSize()
-                            Text(agenda.when(event)).foregroundStyle(soon ? theme.text : theme.dim)
-                        }
-                        .font(Style.font(Style.body))
-                    }
+                HStack(spacing: 8) {
+                    if event != nil { Circle().fill(soon ? theme.bright : theme.dim).frame(width: 5, height: 5) } // the theme's, not the calendar's
                     Text(Self.long.string(from: now)).font(Style.font(Style.body, .semibold))
                 }
             }

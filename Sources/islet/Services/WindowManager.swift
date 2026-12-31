@@ -154,7 +154,8 @@ struct PopupApp: Identifiable, Equatable {
             async let windowsReply = Self.run(["query", "windows", "--format", "json"])
             guard let spaces = Self.decode(await spacesReply)?.workspaces,
                   let windows = Self.decode(await windowsReply)?.windows, !Task.isCancelled else { return }
-            let new = spaces.map { space in
+            // By number, 1 2 3 …, not grouped by monitor as OmniWM lists them; "10" after "9"
+            let new = spaces.sorted { $0.rawName.localizedStandardCompare($1.rawName) == .orderedAscending }.map { space in
                 var apps: [String] = []
                 for window in windows where window.workspace?.rawName == space.rawName && window.isScratchpad != true {
                     if let name = window.app?.name, !apps.contains(name) { apps.append(name) }
