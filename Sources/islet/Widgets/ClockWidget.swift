@@ -12,7 +12,7 @@ struct ClockWidget: View {
                 VStack(spacing: 6) {
                     Image(systemName: "calendar").font(.system(size: 13, weight: .medium)).foregroundStyle(soon ? theme.bright : theme.text)
                         .overlay(alignment: .topTrailing) {
-                            if let event { Circle().fill(event.color).frame(width: 6, height: 6).offset(x: 3, y: -2) }
+                            if event != nil { Circle().fill(soon ? theme.bright : theme.text).frame(width: 6, height: 6).offset(x: 3, y: -2) }
                         }
                     VStack(spacing: 1) {
                         Text(now, format: .verbatim("\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))", timeZone: .current, calendar: .current))
@@ -24,7 +24,7 @@ struct ClockWidget: View {
                 HStack(spacing: 14) {
                     if let event {
                         HStack(spacing: 7) {
-                            Circle().fill(event.color).frame(width: 6, height: 6)
+                            Circle().fill(soon ? theme.bright : theme.text).frame(width: 6, height: 6) // the theme's, not the calendar's
                             Text(event.title).foregroundStyle(soon ? theme.bright : theme.text).lineLimit(1).frame(maxWidth: 180).fixedSize()
                             Text(agenda.when(event)).foregroundStyle(soon ? theme.text : theme.dim)
                         }

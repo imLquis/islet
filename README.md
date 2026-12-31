@@ -23,9 +23,11 @@ move to the next one and it glides over. It closes when the mouse leaves. Click 
 anywhere on the panel to keep it open, marked by a line next to the widget; click the widget
 again or elsewhere to close it, or press Esc. There is also a power menu.
 
-**The middle of the bar** is the hub. It has three pages: an overview (time and load, the next
-event, the first reminders), the control center, and a timer with your open reminders (a click on
-the circle ticks one off). It opens at the overview. What just happened slides out of it for a
+**The middle of the bar** is the hub. Four icons along its top switch between its pages: an
+overview (time and load, the next event, the first reminders), the control center, a timer with
+your open reminders (a click on the circle ticks one off), and a system monitor with graphs of the
+last minute: processor, graphics, memory, power drawn, download and upload. The monitor measures
+only while it is open. The hub opens at the overview. What just happened slides out of it for a
 few seconds, like a panel, also while another panel is open: a volume or brightness change, a
 new notification (a click opens the app), or the timer ringing. Resting the mouse on it keeps it.
 On a MacBook with the bar along the top, this is the notch. A bar along the top also stays over
@@ -80,7 +82,7 @@ alias islet=~/islet/build/Islet.app/Contents/MacOS/islet
 islet login on
 islet layout next         # or: islands, capsule, full, frame
 islet position top        # or left, bottom, right; add "all" for all monitors
-islet toggle dashboard    # or: controls, timer, power, app, music, volume, battery, clock, notices
+islet toggle dashboard    # or: controls, timer, monitor, power, app, music, volume, battery, clock, notices
 islet timer 25            # start the hub's timer, in minutes; "stop" stops it
 islet quit
 ```
