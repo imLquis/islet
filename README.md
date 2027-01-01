@@ -134,7 +134,8 @@ from build to build. Without one, it asks again after each build.
 
 **Pop-up apps** are read from `~/.config/omniwm/init.luau`: each line that starts with
 `popup(` and holds `bundleId = "...", slot = N` gives an icon that shows and hides OmniWM's
-scratchpad N. Without such lines there are no icons.
+scratchpad N. Without such lines there are no icons. The file is read again whenever the
+windows change, so a new or changed pop-up shows up without restarting islet.
 
 ### Low Power Mode without a password
 
