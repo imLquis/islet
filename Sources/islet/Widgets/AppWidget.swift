@@ -35,71 +35,26 @@ struct AppPanel: View {
     }
 }
 
-/// The menus that slid out, each out of the side of the one it came from, as the panel grows out
-/// of the bar: to the right while there is room, else to the left. They lie in the panel's window,
-/// outside the panel, and report where they are, so that the panel does not close while the mouse
-/// is on them.
+/// The app's menus that slid out, one out of the other
 struct MenuFlyouts: View {
     let state: PanelState
-    static let margin: CGFloat = 8
-    @State private var sizes: [Int: CGSize] = [:]
-
-    struct Place: Equatable {
-        var frame: CGRect
-        var leftward = false
-        var start = true, end = true // flows into the one before at the top, at the bottom
-    }
 
     var body: some View {
-        GeometryReader { window in
-            let levels = AppMenus.shared.levels, places = place(levels, in: window.size)
-            ZStack(alignment: .topLeading) {
-                ForEach(levels.reversed()) { level in // each slides out from under the one before
-                    let place = places[level.id] ?? Place(frame: .zero)
-                    Flyout(level: level, place: place, state: state, most: window.size.height - 2 * Self.margin)
-                        .onGeometryChange(for: CGSize.self) { $0.size } action: { sizes[level.id] = $0 }
-                        .opacity(places[level.id] == nil ? 0 : 1) // until it is measured
-                        .offset(x: place.frame.minX, y: place.frame.minY)
-                        .animation(Style.glide, value: level.owner.title)
-                }
-            }
-            .onChange(of: places.values.map(\.frame), initial: true) { state.extras = places.values.map(\.frame) }
+        let levels = AppMenus.shared.levels
+        SlideOuts(state: state, levels: levels.map { SlideLevel(id: $0.id, key: $0.owner.title, anchor: $0.anchor) }) { slide, most in
+            if let level = levels.first(where: { $0.id == slide.id }) { MenuList(level: level, most: most) }
         }
-        .onDisappear { state.extras = [] }
-    }
-
-    /// Beside the panel, or the one before, and joined to it; as level with the row it came from
-    /// as leaves room for the flares
-    private func place(_ levels: [MenuLevel], in window: CGSize) -> [Int: Place] {
-        var places: [Int: Place] = [:], beside = state.box, leftward = false
-        let f = SideShape.flare
-        for level in levels {
-            guard let size = sizes[level.id], size.width > 0 else { break }
-            if !leftward, beside.maxX + size.width > window.width - Self.margin { leftward = true }
-            let x = leftward ? max(beside.minX - size.width, Self.margin) : beside.maxX
-            // The panel's side is straight from the top; a menu's has a rounded corner there
-            let top = beside.minY + f + (level.id == 0 ? 0 : Style.radius), bottom = beside.maxY - (level.id == 0 ? 0 : Style.radius)
-            let y = min(max(level.anchor.minY - 6, top), window.height - Self.margin - size.height) // the first row level with the one it came from
-            let frame = CGRect(x: x, y: y, width: size.width, height: size.height)
-            places[level.id] = Place(frame: frame, leftward: leftward, start: y >= top - 0.5, end: frame.maxY + f <= bottom + 0.5)
-            beside = frame
-        }
-        return places
     }
 }
 
-/// One menu that slid out, in the panel's colour, flowing into the one it came from
-private struct Flyout: View {
+/// One menu's items
+private struct MenuList: View {
     let level: MenuLevel
-    let place: MenuFlyouts.Place
-    let state: PanelState
     let most: CGFloat
-    @State private var out = false
 
     var body: some View {
         let theme = Theme.shared, items = level.items, marks = items.contains { !$0.mark.isEmpty }
-        let height = items.reduce(0) { $0 + ($1.separator ? MenuItemRow.line : MenuItemRow.row) }
-        let list = VStack(alignment: .leading, spacing: 0) {
+        SlideList(height: items.reduce(0) { $0 + ($1.separator ? MenuItemRow.line : MenuItemRow.row) }, most: most) {
             if level.read && items.isEmpty {
                 Text("Empty").font(Style.font(Style.body)).foregroundStyle(theme.dim).padding(.horizontal, 8).frame(height: MenuItemRow.row)
             }
@@ -111,26 +66,7 @@ private struct Flyout: View {
                 }
             }
         }
-        .frame(minWidth: 220, alignment: .leading)
-        .fixedSize()
-        let edge: Side = place.leftward ? .right : .left
-        Group {
-            if height > min(most - 12, 440) {
-                ScrollView(.vertical) { list }.scrollIndicators(.never).frame(height: min(most - 12, 440))
-            } else {
-                list
-            }
-        }
-        .padding(6)
         .opacity(level.read ? 1 : 0)
-        .background {
-            SideShape(edge: edge, start: place.start, end: place.end).fill(theme.surface.opacity(state.fill))
-                .overlay { if state.look != .flat { SideShape(edge: edge, start: place.start, end: place.end, outline: true).stroke(theme.border) } }
-        }
-        // Out from under the edge it joins, as a panel out of the bar
-        .visualEffect { [out, leftward = place.leftward] content, box in content.offset(x: out ? 0 : (leftward ? 1 : -1) * box.size.width) }
-        .mask { Rectangle().padding(.vertical, -SideShape.flare) }
-        .onAppear { withAnimation(Style.motion) { out = true } }
     }
 }
 

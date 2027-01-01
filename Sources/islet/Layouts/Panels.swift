@@ -272,7 +272,11 @@ private struct PanelStage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .overlay { if kind == .app, state.visible, state.settled { MenuFlyouts(state: state) } }
+        .overlay {
+            if state.visible, state.settled {
+                if kind == .app { MenuFlyouts(state: state) } else if kind.inHub { HubSlideOuts(state: state) }
+            }
+        }
     }
 
     /// While the box still grows or shrinks, the content stays at the side that does not move

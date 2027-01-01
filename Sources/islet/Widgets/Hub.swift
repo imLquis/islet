@@ -1,32 +1,34 @@
 import SwiftUI
 
-/// The hub in the middle of the bar, where moments come out too. Four pages, each a panel kind:
-/// at a glance (time and load, the next event), the controls, the timer with the Mac's reminders,
-/// and the system monitor. Its button opens it at a glance. All pages are laid out, the open one
-/// shown, so the hub is always as big as the biggest: switching pages moves nothing, which matters
-/// on a side bar, where the hub is centred on its button. Music, the month and the day's events
-/// have their own panels.
+/// The hub in the middle of the bar, where moments come out too. Two pages, each a panel kind:
+/// Today (the next event, the timer, the reminders) and the controls. Its button opens it at
+/// Today. It has one size, set here, and both pages are built to fill it, so switching pages moves
+/// nothing, also on a side bar, where the hub is centred on its button. What varies in length
+/// slides out of its side instead: lists of networks, devices and outputs, all reminders, the
+/// system monitor. Music, the month and the day's events have their own panels.
 struct Hub: View {
     let page: PanelKind
+    static let width: CGFloat = 500
+    /// Of a page, below the tabs: as tall as the controls
+    static let height: CGFloat = 262
+    static let gap: CGFloat = 10 // between sections
 
     var body: some View {
         let moments = Moments.shared
-        VStack(spacing: 14) {
-            HStack(spacing: 0) { ForEach(PanelKind.hub, id: \.self) { Tab(page: $0, selected: page) } }
+        VStack(spacing: Self.gap) {
+            HStack(spacing: 2) {
+                ForEach(PanelKind.hub, id: \.self) { Tab(page: $0, selected: page) }
+                Spacer(minLength: 8)
+                LoadReading()
+            }
+            .frame(height: Style.chip)
             ZStack(alignment: .top) {
-                ForEach(PanelKind.hub, id: \.self) { kind in
-                    let on = kind == page
-                    Group {
-                        switch kind {
-                        case .controls: ControlsPanel()
-                        case .timer: Todo(active: on)
-                        case .monitor: MonitorPage(active: on)
-                        default: Glance()
-                        }
-                    }
-                    .opacity(on ? 1 : 0).allowsHitTesting(on).accessibilityHidden(!on)
+                switch page {
+                case .controls: ControlsPanel()
+                default: Today()
                 }
             }
+            .frame(height: Self.height, alignment: .top)
             .overlay(alignment: .top) {
                 if moments.inHub { // what just happened, while the hub is open: over the page, which keeps its size
                     MomentPanel().frame(maxWidth: .infinity)
@@ -36,13 +38,13 @@ struct Hub: View {
                 }
             }
         }
-        .padding(18)
-        .frame(width: 560)
+        .padding(Style.pad)
+        .frame(width: Self.width)
+        .onDisappear { HubSlides.shared.close() } // on another page, or closed
     }
 }
 
-/// One of the hub's pages, as an icon. The four share the width evenly; the open one sits in a
-/// pill like the workspace in front.
+/// One of the hub's pages, by name; the open one in a pill like the workspace in front
 private struct Tab: View {
     let page: PanelKind
     let selected: PanelKind
@@ -50,28 +52,49 @@ private struct Tab: View {
 
     var body: some View {
         let theme = Theme.shared, on = page == selected
-        let (symbol, name) = switch page {
-        case .controls: ("slider.horizontal.3", "Controls")
-        case .timer: ("checklist", "Timer & Reminders")
-        case .monitor: ("waveform.path.ecg", "System Monitor")
-        default: ("square.grid.2x2", "Overview")
-        }
         Button { Panels.shared.page(page) } label: {
-            Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
+            Text(page == .controls ? "Controls" : "Today").font(Style.font(Style.body, on ? .bold : .medium))
+                .foregroundStyle(on ? theme.bright : hovering ? theme.text : theme.dim)
                 .overlay(alignment: .topTrailing) {
-                    if page == .timer, Countdown.shared.active { // a timer runs
-                        Circle().fill(theme.yellow).frame(width: 5, height: 5).offset(x: 5, y: -2)
+                    if page != .controls, !on, Countdown.shared.active { // a timer runs
+                        Circle().fill(theme.yellow).frame(width: 5, height: 5).offset(x: 6, y: -1)
                     }
                 }
-                .foregroundStyle(on ? theme.bright : hovering ? theme.text : theme.dim)
-                .padding(.horizontal, 32).frame(height: 32)
-                .background(theme.raised.opacity(on ? 0.75 : hovering ? 0.3 : 0), in: .capsule) // as the workspaces
-                .frame(maxWidth: .infinity)
-                .contentShape(.rect)
+                .padding(.horizontal, 10).frame(height: Style.chip)
+                .background(theme.raised.opacity(on ? 0.75 : hovering ? 0.3 : 0), in: .capsule)
+                .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(name).accessibilityLabel(name)
+    }
+}
+
+/// How busy the Mac is, measured every two seconds while the hub is open. A click slides the
+/// system monitor out.
+private struct LoadReading: View {
+    @State private var load = Load()
+
+    var body: some View {
+        let theme = Theme.shared, open = HubSlides.shared.open == .monitor
+        SlideButton(slide: .monitor) {
+            HStack(spacing: 6) {
+                Image(systemName: "cpu").font(.system(size: 10, weight: .semibold))
+                LevelLine(value: load.cpu, color: load.cpu > 0.9 ? theme.red : theme.text).frame(width: 36)
+                Text("\(Int((load.cpu * 100).rounded()))%").monospacedDigit().frame(width: 30, alignment: .trailing)
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(open ? theme.bright : theme.dim)
+            }
+            .font(Style.font(Style.small)).foregroundStyle(theme.text)
+            .padding(.horizontal, 10).frame(height: Style.chip)
+        }
+        .help("System Monitor")
+        .task {
+            load.measure()
+            try? await Task.sleep(for: .milliseconds(300)) // CPU needs two readings
+            while !Task.isCancelled {
+                load.measure()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
     }
 }
 
@@ -79,62 +102,74 @@ private struct Line: View {
     var body: some View { Rectangle().fill(Theme.shared.border).frame(height: 1) }
 }
 
-/// Time and load, the next event, a running timer, and the first reminders
-private struct Glance: View {
+/// What's left of today: its events, the timer, the reminders. Reminders come first; events
+/// that have not ended fill the rows they leave, so a quiet day leaves little empty. What does not
+/// fit slides out.
+private struct Today: View {
     var body: some View {
-        let reminders = Reminders.shared.items.prefix(3)
-        VStack(spacing: 12) {
-            HStack(alignment: .center) {
-                DashTime()
-                Spacer(minLength: 16)
-                DashMeters()
+        let reminders = Reminders.shared, theme = Theme.shared, agenda = Agenda.shared, now = Clock.shared.now
+        let upcoming = ([agenda.current].compactMap { $0 } + agenda.today.filter { !$0.allDay && $0.end > now && $0.id != agenda.current?.id }).prefix(4)
+        // Rows for events and reminders together, after the timer and the line
+        let rows = Int((Hub.height - (upcoming.isEmpty ? 0 : Hub.gap) - Style.row - 2 * Hub.gap - 1) / Style.row)
+        let items = reminders.items, wanted = max(items.count, reminders.denied || items.isEmpty ? 1 : 0)
+        let events = Array(upcoming.prefix(max(min(upcoming.count, rows - wanted), upcoming.isEmpty ? 0 : 1)))
+        let room = rows - events.count, shown = items.count > room ? room - 1 : items.count
+        VStack(spacing: Hub.gap) {
+            if !events.isEmpty {
+                VStack(spacing: 0) { ForEach(events) { DashEvent(event: $0) } }
             }
-            if let event = Agenda.shared.current { Line(); DashEvent(event: event) }
-            if Countdown.shared.active { Line(); DashTimer() }
-            if !reminders.isEmpty {
-                Line()
-                VStack(spacing: 0) { ForEach(reminders) { ReminderRow(item: $0) } }
-            }
-        }
-        .onAppear { Reminders.shared.showIfAllowed() }
-    }
-}
-
-/// The timer, and the reminders still open
-private struct Todo: View {
-    let active: Bool // shown; else only laid out
-    static let shown = 8
-
-    var body: some View {
-        let reminders = Reminders.shared, theme = Theme.shared
-        VStack(spacing: 10) {
             DashTimer()
             Line()
-            HStack {
-                Text("Reminders").font(Style.font(Style.small)).foregroundStyle(theme.dim)
-                Spacer()
-                Button { Panels.shared.close(); reminders.open() } label: {
-                    Text(reminders.denied ? "Allow" : "Open").font(Style.font(Style.small, .bold)).foregroundStyle(theme.text)
-                }
-                .buttonStyle(.plain)
-            }
-            if reminders.denied {
-                Text("islet may not read your reminders").font(Style.font(Style.body)).foregroundStyle(theme.dim)
-                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: Style.row)
-            } else if reminders.items.isEmpty {
-                Text("Nothing to do").font(Style.font(Style.body)).foregroundStyle(theme.dim)
-                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: Style.row)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(reminders.items.prefix(Self.shown)) { ReminderRow(item: $0) }
-                    if reminders.items.count > Self.shown {
-                        Text("and \(reminders.items.count - Self.shown) more").font(Style.font(Style.small)).foregroundStyle(theme.dim)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 28).frame(height: 24)
+            VStack(spacing: 0) {
+                if reminders.denied {
+                    RowButton { Panels.shared.close(); reminders.open() } label: {
+                        HStack {
+                            Text("islet may not read your reminders").foregroundStyle(theme.dim)
+                            Spacer()
+                            Text("Allow").foregroundStyle(theme.bright)
+                        }
+                        .font(Style.font(Style.body))
+                    }
+                } else if items.isEmpty {
+                    Text("Nothing to do").font(Style.font(Style.body)).foregroundStyle(theme.dim)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).frame(height: Style.row)
+                } else {
+                    ForEach(items.prefix(shown)) { ReminderRow(item: $0) }
+                    if shown < items.count {
+                        SlideButton(slide: .reminders) {
+                            HStack {
+                                Text("and \(items.count - shown) more").foregroundStyle(theme.dim)
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(theme.dim)
+                            }
+                            .font(Style.font(Style.body)).padding(.leading, 25).padding(.horizontal, 8).frame(height: Style.row)
+                        }
                     }
                 }
             }
         }
-        .onAppear { if active { reminders.show() } else { reminders.showIfAllowed() } } // asks only when shown
+        .onAppear { reminders.show() }
+    }
+}
+
+/// All open reminders, with a way to the app
+struct RemindersList: View {
+    let most: CGFloat
+
+    var body: some View {
+        let reminders = Reminders.shared, theme = Theme.shared
+        SlideList(height: CGFloat(reminders.items.count + 1) * Style.row, most: most, width: 320) {
+            HStack {
+                Text("Reminders").font(Style.font(Style.small)).foregroundStyle(theme.dim)
+                Spacer()
+                Button { Panels.shared.close(); reminders.open() } label: {
+                    Text("Open").font(Style.font(Style.small, .bold)).foregroundStyle(theme.text)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 8).frame(height: Style.row)
+            ForEach(reminders.items) { ReminderRow(item: $0).padding(.horizontal, 8) }
+        }
     }
 }
 
@@ -165,49 +200,8 @@ private struct ReminderRow: View {
             }
             .buttonStyle(.plain)
         }
-        .frame(height: 28)
+        .frame(height: Style.row)
         .transition(.opacity)
-    }
-}
-
-private struct DashTime: View {
-    var body: some View {
-        let now = Clock.shared.now, theme = Theme.shared
-        VStack(alignment: .leading, spacing: 1) {
-            Text(now.clock).font(Style.font(28, .bold)).foregroundStyle(theme.bright)
-            Text(now.day).font(Style.font(Style.small)).foregroundStyle(theme.dim)
-        }
-    }
-}
-
-/// Measured every two seconds, and only while the dashboard is open
-private struct DashMeters: View {
-    @State private var load = Load()
-
-    var body: some View {
-        VStack(spacing: 6) {
-            meter("CPU", load.cpu)
-            meter("RAM", load.memory)
-            meter("SSD", load.disk)
-        }
-        .frame(width: 130)
-        .task {
-            load.measure()
-            try? await Task.sleep(for: .milliseconds(300)) // CPU needs two readings
-            while !Task.isCancelled {
-                load.measure()
-                try? await Task.sleep(for: .seconds(2))
-            }
-        }
-    }
-
-    private func meter(_ name: String, _ value: Double) -> some View {
-        let theme = Theme.shared
-        return HStack(spacing: 8) {
-            Text(name).font(Style.font(10)).foregroundStyle(theme.dim).frame(width: 26, alignment: .leading)
-            LevelLine(value: value, color: value > 0.9 ? theme.red : theme.text)
-            Text("\(Int((value * 100).rounded()))").font(Style.font(10)).foregroundStyle(theme.text).frame(width: 22, alignment: .trailing)
-        }
     }
 }
 
@@ -217,13 +211,13 @@ private struct DashEvent: View {
         let theme = Theme.shared, agenda = Agenda.shared
         Button { Panels.shared.close(); agenda.open(event) } label: {
             HStack(spacing: 10) {
-                Circle().fill(theme.text).frame(width: 7, height: 7) // the theme's, not the calendar's
+                Circle().fill(theme.text).frame(width: 7, height: 7).frame(width: 15) // the theme's, not the calendar's; in line with the reminders' circles
                 Text(event.title).foregroundStyle(theme.bright).lineLimit(1)
                 Spacer(minLength: 8)
                 Text(event.link != nil && event.start.timeIntervalSince(Clock.shared.now) < 15 * 60 ? "Join" : agenda.when(event))
                     .foregroundStyle(event.link != nil ? theme.yellow : theme.dim)
             }
-            .font(Style.font(Style.body)).contentShape(.rect)
+            .font(Style.font(Style.body)).frame(height: Style.row).contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -252,7 +246,7 @@ private struct DashTimer: View {
                 ForEach(Self.presets, id: \.self) { minutes in Chip(text: "\(minutes)m") { countdown.start(minutes: minutes) } }
             }
         }
-        .frame(height: 32)
+        .frame(height: Style.row)
     }
 }
 

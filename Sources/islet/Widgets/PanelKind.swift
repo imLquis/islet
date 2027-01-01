@@ -3,11 +3,11 @@ import SwiftUI
 /// A widget that opens a panel. Layouts place the widget; the panel is the same everywhere.
 enum PanelKind: String, CaseIterable {
     case dashboard, app, workspace, music, volume, battery, clock, notices, controls, power
-    case timer, monitor // with dashboard and controls, the hub's pages
+    // dashboard (Today) and controls are the hub's pages
     case moment // what just happened, out of the hub's place
 
     /// The hub in the middle of the bar: its pages
-    static let hub: [PanelKind] = [.dashboard, .controls, .timer, .monitor]
+    static let hub: [PanelKind] = [.dashboard, .controls]
     var inHub: Bool { Self.hub.contains(self) }
     /// Where it opens: the hub's pages and moments in the middle of the bar, the others at their widget
     var place: PanelKind { inHub || self == .moment ? .dashboard : self }
@@ -24,7 +24,7 @@ enum PanelKind: String, CaseIterable {
         case .clock: ClockWidget(vertical: vertical)
         case .notices: NoticesWidget()
         case .workspace: EmptyView() // the workspaces widget has its own buttons
-        case .timer, .monitor, .moment: EmptyView()
+        case .moment: EmptyView()
         }
     }
 
@@ -34,7 +34,7 @@ enum PanelKind: String, CaseIterable {
 
     @MainActor @ViewBuilder var panel: some View {
         switch self {
-        case .dashboard, .controls, .timer, .monitor: Hub(page: self)
+        case .dashboard, .controls: Hub(page: self)
         case .power: PowerPanel()
         case .app: AppPanel()
         case .music: MusicPanel()
@@ -61,7 +61,7 @@ enum PanelKind: String, CaseIterable {
     /// elsewhere close it.
     @MainActor func rightClick() {
         switch self {
-        case .dashboard, .controls, .timer, .monitor, .app, .volume, .workspace, .moment: break // the volume has its own
+        case .dashboard, .controls, .app, .volume, .workspace, .moment: break // the volume has its own
         case .power: Panels.shared.close(); PowerAction.lock.run()
         case .music: Music.shared.toggle()
         case .battery: Battery.shared.set(lowPower: !Battery.shared.lowPower)

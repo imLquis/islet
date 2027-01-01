@@ -23,11 +23,15 @@ move to the next one and it glides over. It closes when the mouse leaves. Click 
 anywhere on the panel to keep it open, marked by a line next to the widget; click the widget
 again or elsewhere to close it, or press Esc. There is also a power menu.
 
-**The middle of the bar** is the hub. Four icons along its top switch between its pages: an
-overview (time and load, the next event, the first reminders), the control center, a timer with
-your open reminders (a click on the circle ticks one off), and a system monitor with graphs of the
-last minute: processor, graphics, memory, power drawn, download and upload. The monitor measures
-only while it is open. The hub opens at the overview. What just happened slides out of it for a
+**The middle of the bar** is the hub, with two pages: Today and Controls. It opens at Today:
+what's left of today's events, a timer, and your open reminders (a click on the circle ticks one
+off). Reminders come first, and the day's events fill the rows they leave. Controls has Wi-Fi,
+Bluetooth and sound output, your switches, volume and brightness, and the layout and side of the
+bar. The hub has one size, and both pages fill it. Whatever varies in length slides out of its side
+instead, in its look: the networks, devices and outputs, every reminder past those that fit,
+switches past the sixth, and a system monitor with graphs of the last minute (processor,
+graphics, memory, power drawn, download and upload), behind the load reading at the top right. The
+monitor measures only while it is out. What just happened slides out of the hub for a
 few seconds, like a panel, also while another panel is open: a volume or brightness change, a
 new notification (a click opens the app), or the timer ringing. Resting the mouse on it keeps it.
 On a MacBook with the bar along the top, this is the notch. A bar along the top also stays over
@@ -49,8 +53,8 @@ Rest the mouse on the middle of the right edge to open the power menu (lock, sle
 shut down), or of the bottom edge for OmniWM's overview of all workspaces (but not on the bar's
 own edge). The power menu opens where the mouse is and closes when it leaves.
 
-**In the control center:** Wi-Fi, Bluetooth and sound output (the icon switches, the row unfolds
-the list), and your switches. macOS shows Wi-Fi names only to apps that may use Location, so
+**In the control center:** Wi-Fi, Bluetooth and sound output (the icon switches, the row slides
+the list out), and your switches. macOS shows Wi-Fi names only to apps that may use Location, so
 islet asks for that when you click "Allow Location". Switching off Bluetooth takes a second click
 while a mouse or keyboard is connected through it.
 
@@ -88,7 +92,7 @@ alias islet=~/islet/build/Islet.app/Contents/MacOS/islet
 islet login on
 islet layout next         # or: islands, capsule, full, frame
 islet position top        # or left, bottom, right; add "all" for all monitors
-islet toggle dashboard    # or: controls, timer, monitor, power, app, music, volume, battery, clock, notices
+islet toggle dashboard    # or: controls, power, app, music, volume, battery, clock, notices
 islet timer 25            # start the hub's timer, in minutes; "stop" stops it
 islet quit
 ```
