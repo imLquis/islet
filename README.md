@@ -85,7 +85,8 @@ open build/Islet.app
 ```
 
 Set the menu bar to hide automatically (in System Settings), so that islet can take
-its place. To start islet at login, and for the other commands:
+its place. To keep it from sliding in at the top edge as well, see `keepMenuBarHidden` under
+[Settings](#settings). To start islet at login, and for the other commands:
 
 ```bash
 alias islet=~/islet/build/Islet.app/Contents/MacOS/islet
@@ -124,6 +125,7 @@ from build to build. Without one, it asks again after each build.
   "font": "BlexMono Nerd Font Mono",
   "manageGaps": true,
   "island": true,
+  "keepMenuBarHidden": false,
   "switches": [
     { "name": "Grain", "symbol": "circle.dotted", "process": "grain", "command": "~/bin/grain.sh" }
   ]
@@ -139,6 +141,9 @@ from build to build. Without one, it asks again after each build.
   `monitorGapOverrides = {}, -- islet` (islet writes monitor names and ids into it)
 - `island: false` keeps what just happened out of the bar, and brings back a small display for
   volume and brightness changes instead.
+- `keepMenuBarHidden: true` keeps the menu bar from showing at all: it is made fully
+  transparent, and then lets the mouse through. Set it to hide automatically in System Settings
+  too, so that it takes no room. Quitting islet brings it back.
 - `switches` are your own switches for the control center. Each is on while its `process` runs,
   and its `command` turns it over. `symbol` is an SF Symbols name.
 

@@ -20,6 +20,9 @@ struct Config: Codable {
     /// Moments (volume, notifications, the timer ringing) out of the middle of the bar, in place
     /// of the small volume and brightness display
     var island = true
+    /// Keep the menu bar, set to hide in System Settings, from sliding in when the pointer
+    /// reaches the top of the screen
+    var keepMenuBarHidden = false
     /// More switches for the control center, next to the ones it always has
     var switches: [CustomSwitch] = []
 
@@ -31,6 +34,7 @@ struct Config: Codable {
         font = (try? c.decode(String.self, forKey: .font)) ?? font
         manageGaps = (try? c.decode(Bool.self, forKey: .manageGaps)) ?? manageGaps
         island = (try? c.decode(Bool.self, forKey: .island)) ?? island
+        keepMenuBarHidden = (try? c.decode(Bool.self, forKey: .keepMenuBarHidden)) ?? keepMenuBarHidden
         switches = (try? c.decode([CustomSwitch].self, forKey: .switches)) ?? switches
     }
 }
