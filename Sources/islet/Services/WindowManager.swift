@@ -63,11 +63,12 @@ struct PopupApp: Identifiable, Equatable {
     private func loadPopups() {
         let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/omniwm/init.luau")
         guard let text = try? String(contentsOf: file, encoding: .utf8) else { return }
-        popups = text.split(separator: "\n").compactMap { line in
+        let new: [PopupApp] = text.split(separator: "\n").compactMap { line in
             guard line.hasPrefix("popup("), let match = line.firstMatch(of: /bundleId = "([^"]+)", *slot = (\d+)/), let slot = Int(match.2) else { return nil }
             let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: String(match.1))
             return PopupApp(id: slot, bundle: String(match.1), name: url?.deletingPathExtension().lastPathComponent ?? String(match.1))
         }
+        if new != popups { popups = new }
     }
 
     func stop() { stream?.terminationHandler = nil; stream?.terminate() }
@@ -172,6 +173,7 @@ struct PopupApp: Identifiable, Equatable {
             }
             if list != self.windows { self.windows = list }
             if new != workspaces { workspaces = new }
+            loadPopups() // again each time, so a changed init.luau shows without restarting islet
             if let current = spaces.first(where: { $0.isFocused == true })?.rawName, current != focused { focused = current }
             updated()
         }

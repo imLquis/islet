@@ -21,6 +21,9 @@ let channel = Notification.Name("islet.command")
                 self?.bars.forEach { $0.restack() }
             }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { TopEdge.update() }
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuild(force: true) }
         }
@@ -33,6 +36,7 @@ let channel = Notification.Name("islet.command")
 
     func applicationWillTerminate(_: Notification) {
         WindowManager.shared.stop()
+        TopEdge.restore()
         // Leave gaps that also suit the menu bar
         if Settings.shared.config.manageGaps { Bar.gaps(.islands).apply() }
     }
@@ -41,6 +45,7 @@ let channel = Notification.Name("islet.command")
         let layout = Settings.shared.config.layout
         let sides = NSScreen.screens.map { Settings.shared.side(of: $0) }
         if Settings.shared.config.manageGaps { Bar.applyGaps() } // may differ though no bar moves
+        TopEdge.update()
         guard force || bars.first?.layout != layout || bars.map(\.side) != sides || island != Settings.shared.config.island else { return }
         island = Settings.shared.config.island
         let open = Panels.shared.open, screen = Panels.shared.bar?.screen

@@ -23,19 +23,29 @@ move to the next one and it glides over. It closes when the mouse leaves. Click 
 anywhere on the panel to keep it open, marked by a line next to the widget; click the widget
 again or elsewhere to close it, or press Esc. There is also a power menu.
 
-**The middle of the bar** is the hub. Four icons along its top switch between its pages: an
-overview (time and load, the next event, the first reminders), the control center, a timer with
-your open reminders (a click on the circle ticks one off), and a system monitor with graphs of the
-last minute: processor, graphics, memory, power drawn, download and upload. The monitor measures
-only while it is open. The hub opens at the overview. What just happened slides out of it for a
+**The middle of the bar** is the hub, with two pages: Today and Controls. It opens at Today:
+what's left of today's events, a timer, and your open reminders (a click on the circle ticks one
+off). Reminders come first, and the day's events fill the rows they leave. Controls has Wi-Fi,
+Bluetooth and sound output, your switches, volume and brightness, and the layout and side of the
+bar. The hub has one size, and both pages fill it. Whatever varies in length slides out of its side
+instead, in its look: the networks, devices and outputs, every reminder past those that fit,
+switches past the sixth, and a system monitor with graphs of the last minute (processor,
+graphics, memory, power drawn, download and upload), behind the load reading at the top right. The
+monitor measures only while it is out. What just happened slides out of the hub for a
 few seconds, like a panel, also while another panel is open: a volume or brightness change, a
 new notification (a click opens the app), or the timer ringing. Resting the mouse on it keeps it.
 On a MacBook with the bar along the top, this is the notch. A bar along the top also stays over
 the macOS menu bar, and takes its clicks, when the menu bar is hidden and slides in.
 
+**The app in front:** its panel lists the app's menus, as the macOS menu bar would show them, so
+they stay at hand while that is hidden. Rest the mouse on one and its items slide out beside the
+panel, with their shortcuts; a submenu slides out beside those. A click on an item runs it in the
+app, which stays in front. Items held back for ⌥ are left out. This needs Accessibility, like the
+notifications.
+
 **Workspaces:** rest the mouse on one to see pictures of its windows, ordered like their
 columns; a click on one goes there, its cross or a middle click closes it, and dragging it onto
-another workspace moves it there. The app's panel shows its windows the same way. The pictures
+another workspace moves it there. The pictures
 are taken when you leave a workspace or window, a few milliseconds each, and kept in memory only
 (30 MB at most).
 
@@ -43,8 +53,8 @@ Rest the mouse on the middle of the right edge to open the power menu (lock, sle
 shut down), or of the bottom edge for OmniWM's overview of all workspaces (but not on the bar's
 own edge). The power menu opens where the mouse is and closes when it leaves.
 
-**In the control center:** Wi-Fi, Bluetooth and sound output (the icon switches, the row unfolds
-the list), and your switches. macOS shows Wi-Fi names only to apps that may use Location, so
+**In the control center:** Wi-Fi, Bluetooth and sound output (the icon switches, the row slides
+the list out), and your switches. macOS shows Wi-Fi names only to apps that may use Location, so
 islet asks for that when you click "Allow Location". Switching off Bluetooth takes a second click
 while a mouse or keyboard is connected through it.
 
@@ -75,14 +85,15 @@ open build/Islet.app
 ```
 
 Set the menu bar to hide automatically (in System Settings), so that islet can take
-its place. To start islet at login, and for the other commands:
+its place. To keep it from sliding in at the top edge as well, see `keepMenuBarHidden` under
+[Settings](#settings). To start islet at login, and for the other commands:
 
 ```bash
 alias islet=~/islet/build/Islet.app/Contents/MacOS/islet
 islet login on
 islet layout next         # or: islands, capsule, full, frame
 islet position top        # or left, bottom, right; add "all" for all monitors
-islet toggle dashboard    # or: controls, timer, monitor, power, app, music, volume, battery, clock, notices
+islet toggle dashboard    # or: controls, power, app, music, volume, battery, clock, notices
 islet timer 25            # start the hub's timer, in minutes; "stop" stops it
 islet quit
 ```
@@ -114,6 +125,7 @@ from build to build. Without one, it asks again after each build.
   "font": "BlexMono Nerd Font Mono",
   "manageGaps": true,
   "island": true,
+  "keepMenuBarHidden": false,
   "switches": [
     { "name": "Grain", "symbol": "circle.dotted", "process": "grain", "command": "~/bin/grain.sh" }
   ]
@@ -129,12 +141,16 @@ from build to build. Without one, it asks again after each build.
   `monitorGapOverrides = {}, -- islet` (islet writes monitor names and ids into it)
 - `island: false` keeps what just happened out of the bar, and brings back a small display for
   volume and brightness changes instead.
+- `keepMenuBarHidden: true` keeps the menu bar from showing at all: it is made fully
+  transparent, and then lets the mouse through. Set it to hide automatically in System Settings
+  too, so that it takes no room. Quitting islet brings it back.
 - `switches` are your own switches for the control center. Each is on while its `process` runs,
   and its `command` turns it over. `symbol` is an SF Symbols name.
 
 **Pop-up apps** are read from `~/.config/omniwm/init.luau`: each line that starts with
 `popup(` and holds `bundleId = "...", slot = N` gives an icon that shows and hides OmniWM's
-scratchpad N. Without such lines there are no icons.
+scratchpad N. Without such lines there are no icons. The file is read again whenever the
+windows change, so a new or changed pop-up shows up without restarting islet.
 
 ### Low Power Mode without a password
 
