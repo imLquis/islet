@@ -78,6 +78,38 @@ struct AttachedShape: Shape {
     }
 }
 
+/// What grows out of the side of a panel, as a menu that slid out of it: rounded on the far side,
+/// and flowing into the panel at each end where the panel reaches past it. Where it reaches past
+/// the panel, that corner is rounded too. The flares lie outside its box. Its outline leaves out
+/// the side where it joins.
+struct SideShape: Shape {
+    static let flare = AttachedShape.flare
+    let edge: Side // .left or .right: the side it joins on
+    var start = true, end = true // flows into the panel at the top, at the bottom
+    var outline = false
+
+    func path(in box: CGRect) -> Path {
+        let (deep, long) = edge.measure(box), r = Style.radius, f = Self.flare
+        var p = Path()
+        if start {
+            p.move(to: CGPoint(x: 0, y: -f))
+            p.addArc(center: CGPoint(x: f, y: -f), radius: f, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
+        } else {
+            p.move(to: CGPoint(x: 0, y: r))
+            p.addArc(center: CGPoint(x: r, y: r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
+        }
+        p.addArc(center: CGPoint(x: deep - r, y: r), radius: r, startAngle: .degrees(-90), endAngle: .zero, clockwise: false)
+        p.addArc(center: CGPoint(x: deep - r, y: long - r), radius: r, startAngle: .zero, endAngle: .degrees(90), clockwise: false)
+        if end {
+            p.addArc(center: CGPoint(x: f, y: long + f), radius: f, startAngle: .degrees(-90), endAngle: .degrees(-180), clockwise: true)
+        } else {
+            p.addArc(center: CGPoint(x: r, y: long - r), radius: r, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
+        }
+        if !outline { p.closeSubpath() }
+        return edge.turn(p, deep: deep)
+    }
+}
+
 /// An island or capsule that a panel can grow out of, on its inner side: the one away from the
 /// edge of the screen. Its corners there turn square when the panel hangs from all of it, and its
 /// outline leaves out the stretch from `from` to `to` along that side, where the panel joins.

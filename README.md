@@ -33,9 +33,15 @@ new notification (a click opens the app), or the timer ringing. Resting the mous
 On a MacBook with the bar along the top, this is the notch. A bar along the top also stays over
 the macOS menu bar, and takes its clicks, when the menu bar is hidden and slides in.
 
+**The app in front:** its panel lists the app's menus, as the macOS menu bar would show them, so
+they stay at hand while that is hidden. Rest the mouse on one and its items slide out beside the
+panel, with their shortcuts; a submenu slides out beside those. A click on an item runs it in the
+app, which stays in front. Items held back for ⌥ are left out. This needs Accessibility, like the
+notifications.
+
 **Workspaces:** rest the mouse on one to see pictures of its windows, ordered like their
 columns; a click on one goes there, its cross or a middle click closes it, and dragging it onto
-another workspace moves it there. The app's panel shows its windows the same way. The pictures
+another workspace moves it there. The pictures
 are taken when you leave a workspace or window, a few milliseconds each, and kept in memory only
 (30 MB at most).
 

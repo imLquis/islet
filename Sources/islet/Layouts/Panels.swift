@@ -97,7 +97,8 @@ import SwiftUI
                 let mouse = NSEvent.mouseLocation, box = state.box
                 let panel = NSRect(x: window.frame.minX + box.minX, y: window.frame.maxY - box.maxY, width: box.width, height: box.height)
                 let source = (state.pushed ? nil : bar?.anchor(open)) ?? NSRect(origin: start, size: .zero)
-                let near = [panel, source].contains { $0.insetBy(dx: -24, dy: -24).contains(mouse) }
+                let extras = state.extras.map { NSRect(x: window.frame.minX + $0.minX, y: window.frame.maxY - $0.maxY, width: $0.width, height: $0.height) }
+                let near = ([panel, source] + extras).contains { $0.insetBy(dx: -24, dy: -24).contains(mouse) }
                 away = near || NSEvent.pressedMouseButtons != 0 ? 0 : away + 1
             }
             self?.close()
@@ -239,6 +240,8 @@ import SwiftUI
     var settled = false // it has arrived there
     var span: ClosedRange<CGFloat> = 0...0 // along the edge, from the top or left of the screen
     var ends = Ends()
+    /// What lies outside the panel but belongs to it, as menus that slid out: in its window, from the top left
+    @ObservationIgnored var extras: [CGRect] = []
 }
 
 /// The space next to the bar with the panel in it
@@ -269,6 +272,7 @@ private struct PanelStage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay { if kind == .app, state.visible, state.settled { MenuFlyouts(state: state) } }
     }
 
     /// While the box still grows or shrinks, the content stays at the side that does not move
